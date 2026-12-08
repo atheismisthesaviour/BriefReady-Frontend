@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist), 'Geist', sans-serif;
+  --font-display: var(--font-bricolage), 'Bricolage Grotesque', sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-confirmed: var(--confirmed);
+  --color-confirmed-foreground: var(--confirmed-foreground);
+  --color-unclear: var(--unclear);
+  --color-unclear-foreground: var(--unclear-foreground);
+  --color-missing: var(--missing);
+  --color-missing-foreground: var(--missing-foreground);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/* Palette pulled from the hero illustration: wall orange, jacket green, cat black, concrete grey */
+:root {
+  color-scheme: light;
+  --background: #f1ede4;
+  --foreground: #1c1b18;
+  --card: #fbf9f4;
+  --card-foreground: #1c1b18;
+  --popover: #fbf9f4;
+  --popover-foreground: #1c1b18;
+  --primary: #ef603d;
+  --primary-foreground: #1c1b18;
+  --secondary: #3d5a45;
+  --secondary-foreground: #fbf9f4;
+  --muted: #e2ddd0;
+  --muted-foreground: #5c5a52;
+  --accent: #e2ddd0;
+  --accent-foreground: #1c1b18;
+  --destructive: #b3261e;
+  --border: #cfc9b9;
+  --input: #cfc9b9;
+  --ring: #3d5a45;
+  --confirmed: #3d5a45;
+  --confirmed-foreground: #fbf9f4;
+  --unclear: #ef603d;
+  --unclear-foreground: #1c1b18;
+  --missing: #1c1b18;
+  --missing-foreground: #fbf9f4;
+  --radius: 0.75rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
