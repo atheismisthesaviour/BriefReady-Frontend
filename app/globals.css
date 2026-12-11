@@ -1,81 +1,154 @@
 @import 'tailwindcss';
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
-
-@custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-geist), 'Geist', sans-serif;
-  --font-display: var(--font-bricolage), 'Bricolage Grotesque', sans-serif;
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
-  --color-confirmed: var(--confirmed);
-  --color-confirmed-foreground: var(--confirmed-foreground);
-  --color-unclear: var(--unclear);
-  --color-unclear-foreground: var(--unclear-foreground);
-  --color-missing: var(--missing);
-  --color-missing-foreground: var(--missing-foreground);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --font-sans: var(--font-space-grotesk), 'Space Grotesk', sans-serif;
+  --font-display: var(--font-space-grotesk), 'Space Grotesk', sans-serif;
+  --color-wall: #eb5d33;
+  --color-ink: #111314;
+  --color-cream: #fbf7ee;
+  --color-sage: #3d5a45;
+  --color-teal: #2b5e5b;
+  --color-curb: #a08f68;
 }
 
-/* Palette pulled from the hero illustration: wall orange, jacket green, cat black, concrete grey */
 :root {
   color-scheme: light;
-  --background: #f1ede4;
-  --foreground: #1c1b18;
-  --card: #fbf9f4;
-  --card-foreground: #1c1b18;
-  --popover: #fbf9f4;
-  --popover-foreground: #1c1b18;
-  --primary: #ef603d;
-  --primary-foreground: #1c1b18;
-  --secondary: #3d5a45;
-  --secondary-foreground: #fbf9f4;
-  --muted: #e2ddd0;
-  --muted-foreground: #5c5a52;
-  --accent: #e2ddd0;
-  --accent-foreground: #1c1b18;
-  --destructive: #b3261e;
-  --border: #cfc9b9;
-  --input: #cfc9b9;
-  --ring: #3d5a45;
-  --confirmed: #3d5a45;
-  --confirmed-foreground: #fbf9f4;
-  --unclear: #ef603d;
-  --unclear-foreground: #1c1b18;
-  --missing: #1c1b18;
-  --missing-foreground: #fbf9f4;
-  --radius: 0.75rem;
+  --wall: #eb5d33;
+  --ink: #111314;
+  --cream: #fbf7ee;
+  --sage: #3d5a45;
+  --teal: #2b5e5b;
 }
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
+html,
+body {
+  background-color: var(--wall);
+  color: var(--ink);
+  overflow-x: clip;
+}
+
+/* Masked word reveal */
+.word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.word-inner {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+/* Card lift: 4px on hover or active touch */
+.card-lift {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+@media (hover: hover) {
+  .card-lift:hover {
+    transform: translateY(-4px);
   }
-  body {
-    @apply bg-background text-foreground font-sans;
+}
+
+.card-lift.is-active {
+  transform: translateY(-4px);
+}
+
+/* Highlighter sweep on quotes (transform-only) */
+.quote-highlight {
+  position: relative;
+  display: inline;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.quote-highlight-bar {
+  position: relative;
+  display: inline-block;
+  padding: 0.05em 0.25em;
+  z-index: 0;
+}
+
+.quote-highlight-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--highlight-color, #ebe3d0);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: -1;
+}
+
+@media (hover: hover) {
+  .group:hover .quote-highlight-bar::before,
+  .quote-highlight-bar:hover::before {
+    transform: scaleX(1);
   }
-  html {
-    scroll-behavior: smooth;
+}
+
+.group.is-active .quote-highlight-bar::before,
+.quote-highlight-bar.is-active::before {
+  transform: scaleX(1);
+}
+
+/* Button left-to-right fill sweep */
+.btn-sweep {
+  position: relative;
+  overflow: hidden;
+  z-index: 0;
+  transition: color 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-sweep::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--sweep-bg, #111314);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: -1;
+}
+
+@media (hover: hover) {
+  .btn-sweep:hover {
+    color: var(--sweep-ink, #fbf7ee);
+  }
+  .btn-sweep:hover::before {
+    transform: scaleX(1);
+  }
+}
+
+.btn-sweep:focus-visible {
+  color: var(--sweep-ink, #fbf7ee);
+}
+
+.btn-sweep:focus-visible::before,
+.btn-sweep.is-active::before {
+  transform: scaleX(1);
+}
+
+.btn-sweep.is-active {
+  color: var(--sweep-ink, #fbf7ee);
+}
+
+/* Keyboard focus */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-lift,
+  .quote-highlight-bar::before,
+  .btn-sweep,
+  .btn-sweep::before {
+    transition: opacity 150ms ease !important;
+  }
+  .card-lift:hover,
+  .card-lift.is-active {
+    transform: none;
   }
 }
