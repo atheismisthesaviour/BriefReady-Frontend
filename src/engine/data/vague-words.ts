@@ -1,0 +1,142 @@
+import type { VagueWordEntry } from '../types'
+
+export const VAGUE_WORDS: readonly VagueWordEntry[] = [
+  {
+    term: 'modern',
+    checklistId: 'style',
+    question: 'What does "modern" look like to you? Please share two or three example sites.',
+    note: '"modern" is a subjective style preference, not a specification.',
+  },
+  {
+    term: 'sleek',
+    checklistId: 'style',
+    question: 'Can you share reference sites that show what you mean by "sleek"?',
+    note: '"sleek" is open to visual interpretation.',
+  },
+  {
+    term: 'clean',
+    checklistId: 'style',
+    question: 'Can you share reference sites that show what "clean" looks like to you?',
+    note: '"clean" is open to visual interpretation.',
+  },
+  {
+    term: 'beautiful',
+    checklistId: 'style',
+    question: 'Which visual references or brand guidelines capture the style you want?',
+    note: '"beautiful" is subjective without examples.',
+  },
+  {
+    term: 'professional',
+    checklistId: 'style',
+    question: 'Which brands or reference sites set the tone you mean by "professional"?',
+    note: '"professional" is subjective without examples.',
+  },
+  {
+    term: 'simple',
+    checklistId: 'style',
+    question: 'What must be included and what can stay out for it to feel "simple"?',
+    note: '"simple" does not define scope or layout.',
+  },
+  {
+    term: 'better',
+    checklistId: 'style',
+    question: 'What specifically should be improved or changed for it to feel "better"?',
+    note: '"better" does not state concrete criteria.',
+  },
+  {
+    term: 'nice',
+    checklistId: 'style',
+    question: 'Can you share examples of what looks "nice" to you?',
+    note: '"nice" is subjective without visual examples.',
+  },
+  {
+    term: 'basic',
+    checklistId: 'purpose',
+    question: 'Which specific pages and features count as "basic" here?',
+    note: '"basic" does not specify deliverables.',
+  },
+  {
+    term: 'minimal',
+    checklistId: 'style',
+    question: 'Can you share examples of the "minimal" style you have in mind?',
+    note: '"minimal" is open to interpretation.',
+  },
+  {
+    term: 'quickly',
+    checklistId: 'deadline',
+    question: 'What exact calendar date do you need the site launched by?',
+    note: '"quickly" is not a deadline.',
+  },
+  {
+    term: 'quick',
+    checklistId: 'deadline',
+    question: 'What exact calendar date do you need the site launched by?',
+    note: '"quick" is not a deadline.',
+  },
+  {
+    term: 'fast',
+    checklistId: 'deadline',
+    question: 'Do you mean fast delivery (which date) or fast page load speed?',
+    note: '"fast" is ambiguous without a target date or metric.',
+  },
+  {
+    term: 'asap',
+    checklistId: 'deadline',
+    question: 'What exact calendar date does "ASAP" mean, and is it fixed?',
+    note: '"ASAP" is not a calendar date.',
+  },
+  {
+    term: 'as soon as possible',
+    checklistId: 'deadline',
+    question: 'What exact calendar date do you need it by, and is it fixed?',
+    note: '"as soon as possible" is not a calendar date.',
+  },
+  {
+    term: 'soon',
+    checklistId: 'deadline',
+    question: 'What exact calendar date do you mean by "soon"?',
+    note: '"soon" is not a deadline.',
+  },
+  {
+    term: 'urgent',
+    checklistId: 'deadline',
+    question: 'What exact date makes this urgent, and what drives that deadline?',
+    note: '"urgent" does not specify a date.',
+  },
+  {
+    term: 'cheap',
+    checklistId: 'budget',
+    question: 'What exact budget range are you working with?',
+    note: '"cheap" does not give a budget range.',
+  },
+  {
+    term: 'affordable',
+    checklistId: 'budget',
+    question: 'What exact budget range are you working with?',
+    note: '"affordable" does not give a budget range.',
+  },
+  {
+    term: 'some',
+    checklistId: 'pages',
+    question: 'Can you give the exact count or list instead of "some"?',
+    note: '"some" is an uncounted quantity.',
+  },
+  {
+    term: 'few',
+    checklistId: 'pages',
+    question: 'Can you give the exact count or list instead of "few"?',
+    note: '"few" is an uncounted quantity.',
+  },
+  {
+    term: 'a couple',
+    checklistId: 'pages',
+    question: 'Can you confirm the exact items instead of "a couple"?',
+    note: '"a couple" is imprecise.',
+  },
+  {
+    term: 'etc',
+    checklistId: 'purpose',
+    question: 'Please list everything that "etc." is meant to cover.',
+    note: '"etc." leaves scope open-ended.',
+  },
+] as const

@@ -1,4 +1,3 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Space_Grotesk } from 'next/font/google'
 import './globals.css'
@@ -13,6 +12,9 @@ export const metadata: Metadata = {
   title: 'BriefReady — An editable brief, without guessing.',
   description:
     'An editable brief, without guessing. Turn a client message into Confirmed, Unclear, and Missing items in your browser.',
+  icons: {
+    icon: '/icon.svg',
+  },
 }
 
 export const viewport: Viewport = {
@@ -29,7 +31,6 @@ export default function RootLayout({
     <html lang="en" className={spaceGrotesk.variable}>
       <body className="bg-wall text-ink font-sans antialiased selection:bg-ink selection:text-cream">
         {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )

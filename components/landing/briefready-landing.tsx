@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import Lenis from 'lenis'
 import gsap from 'gsap'
@@ -56,8 +57,6 @@ const HOW_IT_READS = [
   },
 ] as const
 
-const FLOW_STEPS = ['Paste', 'Analyse', 'Label', 'Draft', 'Ask', 'Edit', 'Send'] as const
-
 const TEAM = [
   { name: 'Srijan Chatterjee', role: 'Team Leader, Research' },
   { name: 'Misba Miraj', role: 'Backend' },
@@ -69,9 +68,6 @@ const TEAM = [
 
 export function BriefReadyLanding() {
   const rootRef = useRef<HTMLDivElement>(null)
-  const flowSectionRef = useRef<HTMLElement>(null)
-  const flowViewportRef = useRef<HTMLDivElement>(null)
-  const flowTrackRef = useRef<HTMLOListElement>(null)
   const lenisRef = useRef<Lenis | null>(null)
 
   const [activeCard, setActiveCard] = useState<number | null>(null)
@@ -232,31 +228,6 @@ export function BriefReadyLanding() {
         }
       )
 
-      // Flow section: horizontal scroll on desktop/tablet, vertical stack on mobile
-      mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
-        const section = flowSectionRef.current
-        const viewport = flowViewportRef.current
-        const track = flowTrackRef.current
-        if (!section || !viewport || !track) return
-
-        const getScrollDistance = () => Math.max(0, track.scrollWidth - viewport.clientWidth)
-
-        if (getScrollDistance() <= 8) return
-
-        gsap.to(track, {
-          x: () => -getScrollDistance(),
-          ease: 'none',
-          scrollTrigger: {
-            trigger: section,
-            start: 'top top',
-            end: () => `+=${Math.max(480, getScrollDistance() * 1.15)}`,
-            pin: true,
-            scrub: 0.5,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-          },
-        })
-      })
     }, root)
 
     const onOrientationOrResize = () => {
@@ -288,7 +259,33 @@ export function BriefReadyLanding() {
   }
 
   return (
-    <div ref={rootRef} className="min-h-[100svh] bg-wall text-ink">
+    <div ref={rootRef} className="relative min-h-[100svh] bg-wall text-ink">
+      <nav
+        aria-label="Primary navigation"
+        className="absolute top-4 right-5 z-30 flex items-center gap-2 md:top-7 md:right-12"
+      >
+        <Link
+          href="/app"
+          style={{
+            ['--sweep-bg' as string]: '#111314',
+            ['--sweep-ink' as string]: '#FBF7EE',
+          }}
+          className="btn-sweep inline-flex min-h-[44px] items-center rounded-full border border-ink/20 bg-cream px-5 text-xs font-semibold tracking-wide text-ink md:text-sm"
+        >
+          Features
+        </Link>
+        <Link
+          href="/signin"
+          style={{
+            ['--sweep-bg' as string]: '#3D5A45',
+            ['--sweep-ink' as string]: '#FBF7EE',
+          }}
+          className="btn-sweep inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 text-xs font-semibold tracking-wide text-cream md:text-sm"
+        >
+          Sign in
+        </Link>
+      </nav>
+
       {/* 1. Hero over frame sequence */}
       <HeroSequence />
 
@@ -450,50 +447,7 @@ export function BriefReadyLanding() {
           </div>
         </section>
 
-        {/* 6. Flow: horizontal scroll on desktop/tablet, vertical on mobile */}
-        <section
-          ref={flowSectionRef}
-          aria-label="BriefReady workflow"
-          className="relative overflow-hidden bg-wall text-ink md:flex md:h-[100svh] md:items-center"
-        >
-          <div
-            ref={flowViewportRef}
-            className="mx-auto w-full max-w-none overflow-hidden px-6 py-24 md:px-0 md:py-0"
-          >
-            <ol
-              ref={flowTrackRef}
-              className="flex flex-col gap-4 md:w-max md:flex-row md:items-center md:gap-8 md:px-16 lg:px-24"
-            >
-              {FLOW_STEPS.map((step, index) => (
-                <li
-                  key={step}
-                  className="flex flex-col items-start gap-4 md:flex-row md:items-center md:gap-8"
-                >
-                  <div className="card-lift flex w-full items-baseline justify-between rounded-2xl bg-cream px-7 py-6 text-ink md:h-[260px] md:w-[280px] md:flex-col md:justify-between md:p-9 lg:w-[320px]">
-                    <span className="text-xs font-semibold tabular-nums tracking-[0.14em] text-teal">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <span className="text-[clamp(1.85rem,3.6vw,3rem)] font-bold leading-none tracking-[-0.03em]">
-                      {step}
-                    </span>
-                  </div>
-
-                  {index < FLOW_STEPS.length - 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="self-center text-2xl font-bold text-ink md:text-3xl"
-                    >
-                      <span className="md:hidden">↓</span>
-                      <span className="hidden md:inline">→</span>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* 7. Trust */}
+        {/* 6. Trust */}
         <section
           aria-label="Trust principles"
           className="border-t border-ink/15 bg-cream text-ink"

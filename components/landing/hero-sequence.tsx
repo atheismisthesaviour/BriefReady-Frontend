@@ -353,9 +353,9 @@ export function HeroSequence() {
       />
 
       {/* Headlines stay strictly in upper empty wall area */}
-      <div className="pointer-events-none relative z-10 mx-auto max-w-6xl px-6 pt-5 sm:pt-7 md:px-12 md:pt-[clamp(1.25rem,3.5svh,2.25rem)]">
+      <div className="pointer-events-none relative z-10 mx-auto max-w-6xl px-6 pt-[4.5rem] md:px-12 md:pt-[clamp(1.25rem,3.5svh,2.25rem)]">
         {reducedMotion ? (
-          <div className="flex flex-col gap-1 md:gap-2">
+          <div className="flex flex-col gap-1 md:max-w-[68%] md:gap-2">
             <h1 className="text-[clamp(2rem,min(5.5vw,7svh),4rem)] font-bold leading-[0.98] tracking-[-0.03em] text-ink">
               One message. Many gaps. BriefReady.
             </h1>
@@ -364,7 +364,7 @@ export function HeroSequence() {
             </p>
           </div>
         ) : (
-          <div className="relative min-h-[112px] md:min-h-[124px]">
+          <div className="relative min-h-[112px] md:min-h-[124px] md:max-w-[68%]">
             <div
               ref={beat1Ref}
               className="absolute inset-x-0 top-0"
