@@ -60,7 +60,6 @@ const HOW_IT_READS = [
 const TEAM = [
   { name: 'Srijan Chatterjee', role: 'Team Leader, Research' },
   { name: 'Misba Miraj', role: 'Backend' },
-  { name: 'Anisha Saha', role: 'Backend' },
   { name: 'Divye Garg', role: 'UI/UX' },
   { name: 'Dheer', role: 'Frontend' },
   { name: 'Amrita Ghorai', role: 'Research' },
