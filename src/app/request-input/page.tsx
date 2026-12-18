@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -30,6 +30,8 @@ export default function RequestInputPage() {
     projectName: savedName,
     projectType: savedType,
     originalMessage: savedMessage,
+    isHydrated,
+    setRequestMeta,
     submitForAnalysis,
   } = useBriefReady();
 
@@ -42,15 +44,22 @@ export default function RequestInputPage() {
   const [isAnalysing, setIsAnalysing] = useState(false);
   const [showTips, setShowTips] = useState(false);
 
+  useEffect(() => {
+    if (!isHydrated) return;
+    setName(savedName === "Untitled Client Brief" ? "" : savedName);
+    setType(savedType);
+    setMessage(savedMessage);
+  }, [isHydrated, savedName, savedType, savedMessage]);
+
   const wordCount = message.trim() ? message.trim().split(/\s+/).length : 0;
   const lineCount = message ? message.split(/\r?\n/).length : 0;
 
   const handleInsertSample = () => {
+    const nextName = name.trim() ? name : "Client Website Request";
     setMessage(ROUND_1_SAMPLE_MESSAGE);
-    if (!name.trim()) {
-      setName("Client Website Request");
-    }
+    setName(nextName);
     setType("website");
+    setRequestMeta(nextName, "website", ROUND_1_SAMPLE_MESSAGE);
     setError(null);
   };
 
@@ -67,6 +76,7 @@ export default function RequestInputPage() {
     setIsAnalysing(true);
 
     try {
+      setRequestMeta(name, type, message);
       await submitForAnalysis(name, type, message);
       router.push("/analysis-results");
     } catch (err) {
@@ -101,7 +111,11 @@ export default function RequestInputPage() {
               id="project-name"
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              disabled={!isHydrated}
+              onChange={(e) => {
+                setName(e.target.value);
+                setRequestMeta(e.target.value, type, message);
+              }}
               placeholder="e.g. Studio Website Redesign"
               className="w-full rounded-xl border border-[#E8D8C3] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#292A27] placeholder:text-[#9A9389] focus:border-[#B9512D] focus:outline-none focus:ring-2 focus:ring-[#B9512D]/20"
             />
@@ -118,7 +132,12 @@ export default function RequestInputPage() {
             <select
               id="project-type"
               value={type}
-              onChange={(e) => setType(e.target.value as ProjectType)}
+              disabled={!isHydrated}
+              onChange={(e) => {
+                const nextType = e.target.value as ProjectType;
+                setType(nextType);
+                setRequestMeta(name, nextType, message);
+              }}
               className="w-full rounded-xl border border-[#E8D8C3] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#292A27] focus:border-[#B9512D] focus:outline-none focus:ring-2 focus:ring-[#B9512D]/20"
             >
               {PROJECT_TYPES.map((t) => (
@@ -172,8 +191,10 @@ export default function RequestInputPage() {
             id="client-message"
             rows={9}
             value={message}
+            disabled={!isHydrated}
             onChange={(e) => {
               setMessage(e.target.value);
+              setRequestMeta(name, type, e.target.value);
               if (error && e.target.value.trim()) setError(null);
             }}
             placeholder='Paste the client message here... e.g. "Build a website. It should have a form and my contact details. I will send the logo. Do it quickly, and make it modern."'
@@ -209,12 +230,13 @@ export default function RequestInputPage() {
         <div className="pt-2 flex justify-end border-t border-[#E8D8C3]">
           <button
             type="submit"
-            disabled={isAnalysing}
-            className="inline-flex items-center gap-2 rounded-full bg-[#B9512D] px-7 py-3 text-sm sm:text-base font-semibold text-[#FFFDF9] shadow-sm hover:bg-[#A04222] disabled:opacity-75 transition-all cursor-pointer"
+            disabled={isAnalysing || !isHydrated}
+            aria-busy={isAnalysing}
+            className="inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-[#B9512D] px-5 py-3 text-center text-sm sm:px-7 sm:text-base font-semibold text-[#FFFDF9] shadow-sm hover:bg-[#A04222] disabled:opacity-75 transition-all cursor-pointer"
           >
             {isAnalysing ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin motion-reduce:animate-none" />
                 Analysing Request...
               </>
             ) : (
