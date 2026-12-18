@@ -860,3 +860,20 @@ export const localAnalysisEngine: AnalysisEngineAdapter = {
 export function registerLocalAnalysisEngine(): void {
   registerAnalysisEngine(localAnalysisEngine);
 }
+
+/**
+ * Fixed vocabulary of checklist labels the engine can produce. The optional AI
+ * assistant's server-side privacy filter only accepts labels from this list, so
+ * free-typed text (which could contain personal data) can never reach an AI service.
+ */
+export const KNOWN_CHECKLIST_LABELS: readonly string[] = Array.from(
+  new Set<string>([
+    ...COMMON_FEATURE_RULES.map((r) => r.label),
+    ...VAGUE_RULES.map((r) => r.label),
+    ...Object.values(CHECKLISTS_BY_TYPE).flatMap((rules) =>
+      rules.map((r) => r.label)
+    ),
+    "Target timeline",
+    "Core scope & deliverables",
+  ])
+);

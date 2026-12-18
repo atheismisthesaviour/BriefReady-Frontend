@@ -104,7 +104,8 @@ interface BriefReadyContextValue extends SessionState {
   addQuestion: (
     question: string,
     priority: PriorityLevel,
-    relatedLabel?: string
+    relatedLabel?: string,
+    source?: "user" | "suggested_ai"
   ) => void;
   updateQuestion: (
     id: string,
@@ -527,7 +528,12 @@ export function BriefReadyProvider({
   }, []);
 
   const addQuestion = useCallback(
-    (question: string, priority: PriorityLevel, relatedLabel?: string) => {
+    (
+      question: string,
+      priority: PriorityLevel,
+      relatedLabel?: string,
+      source: "user" | "suggested_ai" = "user"
+    ) => {
       if (!question.trim()) return;
       setState((prev) => ({
         ...prev,
@@ -537,7 +543,7 @@ export function BriefReadyProvider({
             id: `q-${Date.now()}`,
             question: question.trim(),
             priority,
-            source: "user",
+            source,
             relatedLabel,
           },
         ],
