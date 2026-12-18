@@ -7,9 +7,7 @@ import {
   Check,
   Copy,
   Edit3,
-  Lock,
   Plus,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/workspace/AppShell";
