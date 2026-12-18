@@ -13,16 +13,8 @@ import {
 import { AppShell } from "@/components/workspace/AppShell";
 import { useBriefReady } from "@/context/BriefReadyContext";
 import { PROJECT_TYPE_LABELS } from "@/lib/engine/adapter";
-import type { ProjectType } from "@/lib/engine/types";
+import { PROJECT_TYPES, type ProjectType } from "@/lib/engine/types";
 import { ROUND_1_SAMPLE_MESSAGE } from "@/lib/demo-data";
-
-const PROJECT_TYPES: ProjectType[] = [
-  "website",
-  "web_app",
-  "logo_branding",
-  "video_media",
-  "general",
-];
 
 export default function RequestInputPage() {
   const router = useRouter();
