@@ -153,6 +153,7 @@ export default function RequestInputPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={!isHydrated}
                 onClick={() => setShowTips((v) => !v)}
                 aria-expanded={showTips}
                 className="inline-flex items-center gap-1 rounded-full border border-[#E8D8C3] bg-[#FFFDF9] px-3 py-1 text-xs font-medium text-[#5C5952] hover:text-[#292A27] transition-colors cursor-pointer"
@@ -162,6 +163,7 @@ export default function RequestInputPage() {
               </button>
               <button
                 type="button"
+                disabled={!isHydrated}
                 onClick={handleInsertSample}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D8C3] bg-[#F3E8D7] px-3 py-1 text-xs font-semibold text-[#292A27] hover:bg-[#E8D8C3] transition-colors cursor-pointer"
               >
