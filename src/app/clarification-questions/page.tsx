@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/workspace/AppShell";
 import { PriorityBadge } from "@/components/shared/StatusBadge";
-import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { useBriefReady } from "@/context/BriefReadyContext";
 import type { ClarificationQuestion, PriorityLevel } from "@/lib/engine/types";
 import { formatQuestionsForClient } from "@/lib/export-utils";
@@ -125,9 +124,6 @@ export default function ClarificationQuestionsPage() {
             </div>
           </form>
 
-          {/* Optional AI assistant (collapsed by default) */}
-          <AssistantPanel />
-
           {/* Priority Buckets */}
           {PRIORITIES.map(({ level: priority, hint }) => {
             const bucket = questions.filter((q) => q.priority === priority);
@@ -195,10 +191,7 @@ export default function ClarificationQuestionsPage() {
                                 </p>
                                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5C5952]">
                                   <span className="rounded-full bg-[#FFFDF9] border border-[#E8D8C3] px-2 py-0.5">
-                                    Source:{" "}
-                                    {q.source === "suggested_ai"
-                                      ? "AI suggestion (added by you)"
-                                      : q.source}
+                                    Source: {q.source}
                                   </span>
                                   {q.relatedLabel && (
                                     <span>Topic: {q.relatedLabel}</span>
