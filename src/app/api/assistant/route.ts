@@ -1,16 +1,8 @@
 import { NextResponse } from "next/server";
-import type { ProjectType, RequirementCategory } from "@/lib/engine/types";
+import { PROJECT_TYPES, type ProjectType, type RequirementCategory } from "@/lib/engine/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const PROJECT_TYPES = new Set<ProjectType>([
-  "website",
-  "web_app",
-  "logo_branding",
-  "video_media",
-  "general",
-]);
 
 // Exact allowlists: arbitrary text, custom labels, quotes, and identifiers are discarded.
 const SAFE_LABELS: Record<ProjectType, Set<string>> = {
@@ -165,7 +157,7 @@ export async function POST(request: Request) {
   }
 
   const projectType = body.projectType;
-  if (typeof projectType !== "string" || !PROJECT_TYPES.has(projectType as ProjectType)) {
+  if (typeof projectType !== "string" || !PROJECT_TYPES.includes(projectType as ProjectType)) {
     return NextResponse.json({ error: "Choose a supported project type." }, { status: 400 });
   }
 
