@@ -161,7 +161,7 @@ export function HeroScrollExperience() {
     [drawFrame]
   );
 
-  // Preload & decode all 244 frames via bounded 4-worker queue (coarse pass first)
+  // Preload frames with an adaptive, bounded worker queue (coarse pass first)
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (mq.matches) {
