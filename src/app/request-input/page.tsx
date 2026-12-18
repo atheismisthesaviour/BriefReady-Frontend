@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -27,30 +27,25 @@ export default function RequestInputPage() {
     submitForAnalysis,
   } = useBriefReady();
 
-  const [name, setName] = useState(
-    savedName === "Untitled Client Brief" ? "" : savedName
-  );
-  const [type, setType] = useState<ProjectType>(savedType);
-  const [message, setMessage] = useState(savedMessage);
+  const [nameOverride, setNameOverride] = useState<string | null>(null);
+  const [typeOverride, setTypeOverride] = useState<ProjectType | null>(null);
+  const [messageOverride, setMessageOverride] = useState<string | null>(null);
+  const name = nameOverride ?? (savedName === "Untitled Client Brief" ? "" : savedName);
+  const type = typeOverride ?? savedType;
+  const message = messageOverride ?? savedMessage;
   const [error, setError] = useState<string | null>(null);
   const [isAnalysing, setIsAnalysing] = useState(false);
   const [showTips, setShowTips] = useState(false);
 
-  useEffect(() => {
-    if (!isHydrated) return;
-    setName(savedName === "Untitled Client Brief" ? "" : savedName);
-    setType(savedType);
-    setMessage(savedMessage);
-  }, [isHydrated, savedName, savedType, savedMessage]);
 
   const wordCount = message.trim() ? message.trim().split(/\s+/).length : 0;
   const lineCount = message ? message.split(/\r?\n/).length : 0;
 
   const handleInsertSample = () => {
     const nextName = name.trim() ? name : "Client Website Request";
-    setMessage(ROUND_1_SAMPLE_MESSAGE);
-    setName(nextName);
-    setType("website");
+    setMessageOverride(ROUND_1_SAMPLE_MESSAGE);
+    setNameOverride(nextName);
+    setTypeOverride("website");
     setRequestMeta(nextName, "website", ROUND_1_SAMPLE_MESSAGE);
     setError(null);
   };
@@ -105,7 +100,7 @@ export default function RequestInputPage() {
               value={name}
               disabled={!isHydrated}
               onChange={(e) => {
-                setName(e.target.value);
+                setNameOverride(e.target.value);
                 setRequestMeta(e.target.value, type, message);
               }}
               placeholder="e.g. Studio Website Redesign"
@@ -127,7 +122,7 @@ export default function RequestInputPage() {
               disabled={!isHydrated}
               onChange={(e) => {
                 const nextType = e.target.value as ProjectType;
-                setType(nextType);
+                setTypeOverride(nextType);
                 setRequestMeta(name, nextType, message);
               }}
               className="w-full rounded-xl border border-[#E8D8C3] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#292A27] focus:border-[#B9512D] focus:outline-none focus:ring-2 focus:ring-[#B9512D]/20"
@@ -187,7 +182,7 @@ export default function RequestInputPage() {
             value={message}
             disabled={!isHydrated}
             onChange={(e) => {
-              setMessage(e.target.value);
+              setMessageOverride(e.target.value);
               setRequestMeta(name, type, e.target.value);
               if (error && e.target.value.trim()) setError(null);
             }}
@@ -202,7 +197,7 @@ export default function RequestInputPage() {
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C5952]">
             <span className="inline-flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5 text-[#2B6649]" />
-              Kept local in your browser.
+              Saved to your private session.
             </span>
             <span>
               {wordCount} {wordCount === 1 ? "word" : "words"} · {message.length}{" "}
