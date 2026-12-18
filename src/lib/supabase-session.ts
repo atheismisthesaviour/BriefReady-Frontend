@@ -48,7 +48,7 @@ export async function saveRemoteBriefSession(sessionData: unknown) {
   const token = await accessToken();
   const userId = window.sessionStorage.getItem(STORAGE_USER_KEY);
   if (!userId) throw new Error("BriefReady session identity is missing.");
-  const response = await fetch(`${cfg.url}/rest/v1/brief_sessions`, {
+  const response = await fetch(`${cfg.url}/rest/v1/brief_sessions?on_conflict=user_id`, {
     method: "POST",
     headers: {
       apikey: cfg.key,
@@ -56,7 +56,7 @@ export async function saveRemoteBriefSession(sessionData: unknown) {
       "Content-Type": "application/json",
       Prefer: "resolution=merge-duplicates,return=minimal",
     },
-    body: JSON.stringify({ user_id: userId, session_data: sessionData }),
+    body: JSON.stringify({ user_id: userId, session_data: sessionData, updated_at: new Date().toISOString() }),
   });
   if (!response.ok) throw new Error("Could not save your BriefReady session.");
 }
