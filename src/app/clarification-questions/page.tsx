@@ -11,7 +11,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/workspace/AppShell";
-import { AssistantPanel } from "@/components/workspace/AssistantPanel";
 import { PriorityBadge } from "@/components/shared/StatusBadge";
 import { useBriefReady } from "@/context/BriefReadyContext";
 import type { ClarificationQuestion, PriorityLevel } from "@/lib/engine/types";
@@ -28,8 +27,6 @@ const PRIORITIES: Array<{
 
 export default function ClarificationQuestionsPage() {
   const {
-    projectType,
-    analysisOutput,
     questions,
     addQuestion,
     updateQuestion,
@@ -262,13 +259,8 @@ export default function ClarificationQuestionsPage() {
           </div>
         </div>
 
-        {/* Right: Client-Ready Copy Preview & Optional AI Privacy Notice */}
+        {/* Right: Client-Ready Copy Preview */}
         <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-32">
-          <AssistantPanel
-            projectType={projectType}
-            checklistLabels={analysisOutput?.privacySafeLabelsPayload.checklistLabels ?? []}
-            onAddQuestion={(question) => addQuestion(question, "Medium")}
-          />
           <div className="card-warm rounded-3xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[#292A27]">
@@ -300,7 +292,6 @@ export default function ClarificationQuestionsPage() {
                 : "Add questions on the left to preview a polite, ready-to-send client message."}
             </pre>
           </div>
-
         </aside>
       </div>
     </AppShell>
