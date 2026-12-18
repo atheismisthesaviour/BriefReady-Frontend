@@ -73,7 +73,8 @@ design work begins.
   TypeScript                Application language and type checking
   Tailwind CSS 4            Styling
   npm                       Dependency and script management
-  Browser session storage   Temporary workflow state
+  Supabase PostgreSQL        Anonymous session persistence
+  Browser session storage   Local recovery cache
 
 The project uses a local, deterministic analysis engine. Normal request
 analysis does not require a Gemini, OpenAI, or other external AI API
@@ -82,10 +83,7 @@ server-side OpenAI request only when configured.
 
 ## Optional AI Assistant
 
-Copy `.env.example` to `.env.local` and set `OPENAI_API_KEY` on the
-server (for Vercel, add it as a server environment variable). Do not use
-a `NEXT_PUBLIC_` prefix for this key. `OPENAI_MODEL` is optional and
-defaults to `gpt-4.1-mini`.
+Copy `.env.example` to `.env.local`. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for browser session persistence. In Supabase Auth settings, enable Anonymous Sign-Ins. The app creates an anonymous session and stores one private brief session per anonymous user under row-level security. Add the same two public values to Vercel for cloud persistence.\n\nThe optional assistant uses `OPENAI_API_KEY` on the server only (never use a `NEXT_PUBLIC_` prefix). `OPENAI_MODEL` is optional and defaults to `gpt-4.1-mini`.
 
 The assistant endpoint accepts only a selected project type and
 allowlisted requirement labels/statuses. It builds a privacy-filtered
@@ -166,8 +164,7 @@ npm run start
 -   Clarification questions depend on the information gaps detected by
     the current rules.
 -   Users may need to review and correct the analysis manually.
--   The current implementation does not provide persistent,
-    account-based project storage or cross-device synchronization.
+-   BriefReady currently uses anonymous session persistence, not named accounts or cross-device synchronization.
 -   BriefReady supports requirement clarification; it does not replace
     direct client communication or professional project discovery.
 
