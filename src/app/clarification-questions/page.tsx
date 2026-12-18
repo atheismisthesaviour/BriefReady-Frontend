@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/workspace/AppShell";
+import { AssistantPanel } from "@/components/workspace/AssistantPanel";
 import { PriorityBadge } from "@/components/shared/StatusBadge";
 import { useBriefReady } from "@/context/BriefReadyContext";
 import type { ClarificationQuestion, PriorityLevel } from "@/lib/engine/types";
@@ -29,6 +30,8 @@ const PRIORITIES: Array<{
 
 export default function ClarificationQuestionsPage() {
   const {
+    projectType,
+    analysisOutput,
     questions,
     addQuestion,
     updateQuestion,
@@ -263,6 +266,11 @@ export default function ClarificationQuestionsPage() {
 
         {/* Right: Client-Ready Copy Preview & Optional AI Privacy Notice */}
         <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-32">
+          <AssistantPanel
+            projectType={projectType}
+            checklistLabels={analysisOutput?.privacySafeLabelsPayload.checklistLabels ?? []}
+            onAddQuestion={(question) => addQuestion(question, "Medium")}
+          />
           <div className="card-warm rounded-3xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[#292A27]">
@@ -295,16 +303,6 @@ export default function ClarificationQuestionsPage() {
             </pre>
           </div>
 
-          <div className="card-warm-subtle rounded-2xl px-4 py-3 flex items-center justify-between gap-2 text-xs text-[#5C5952]">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <Sparkles className="h-3.5 w-3.5 text-[#B9512D]" />
-              AI suggestions: Not connected
-            </span>
-            <span className="inline-flex items-center gap-1 font-semibold text-[#2B6649]">
-              <Lock className="h-3 w-3" />
-              Labels only
-            </span>
-          </div>
         </aside>
       </div>
     </AppShell>
