@@ -105,6 +105,28 @@ const VALID_STATUSES = new Set<RequirementCategory>([
   "missing",
 ]);
 
+// Best-effort per-instance throttling to reduce accidental public API spend.
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 6;
+const requestCounts = new Map<string, { count: number; resetAt: number }>();
+
+function isRateLimited(request: Request): boolean {
+  const forwarded = request.headers.get("x-forwarded-for");
+  const clientKey = (forwarded?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown").slice(0, 80);
+  const now = Date.now();
+  const current = requestCounts.get(clientKey);
+
+  if (!current || current.resetAt <= now) {
+    requestCounts.set(clientKey, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+
+  current.count += 1;
+  return current.count > RATE_LIMIT_MAX_REQUESTS;
+}
+
 function cleanList(value: unknown, limit: number): string[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -115,6 +137,13 @@ function cleanList(value: unknown, limit: number): string[] {
 }
 
 export async function POST(request: Request) {
+  if (isRateLimited(request)) {
+    return NextResponse.json(
+      { error: "Too many assistant requests. Please wait a minute and try again." },
+      { status: 429, headers: { "Retry-After": "60" } }
+    );
+  }
+
   let body: Record<string, unknown>;
 
   try {
@@ -191,6 +220,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
         temperature: 0.4,
+        max_completion_tokens: 900,
         response_format: { type: "json_object" },
         messages: [
           {
