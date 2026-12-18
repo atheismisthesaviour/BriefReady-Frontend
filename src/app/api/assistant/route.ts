@@ -116,6 +116,11 @@ function isRateLimited(request: Request): boolean {
   }
 
   current.count += 1;
+  if (requestCounts.size > 1_000) {
+    for (const [key, entry] of requestCounts) {
+      if (entry.resetAt <= now) requestCounts.delete(key);
+    }
+  }
   return current.count > RATE_LIMIT_MAX_REQUESTS;
 }
 
@@ -146,6 +151,10 @@ export async function POST(request: Request) {
     body = JSON.parse(rawBody) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
   // Reject unexpected keys instead of silently accepting raw messages or personal data.
