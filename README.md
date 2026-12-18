@@ -77,7 +77,23 @@ design work begins.
 
 The project uses a local, deterministic analysis engine. Normal request
 analysis does not require a Gemini, OpenAI, or other external AI API
-key.
+key. The optional assistant on the Clarification Questions page uses a
+server-side OpenAI request only when configured.
+
+## Optional AI Assistant
+
+Copy `.env.example` to `.env.local` and set `OPENAI_API_KEY` on the
+server (for Vercel, add it as a server environment variable). Do not use
+a `NEXT_PUBLIC_` prefix for this key. `OPENAI_MODEL` is optional and
+defaults to `gpt-4.1-mini`.
+
+The assistant endpoint accepts only a selected project type and
+allowlisted requirement labels/statuses. It builds a privacy-filtered
+summary on the server. The original client message, project name,
+quotes, contact details, and arbitrary user-entered text are not accepted
+or sent to the AI provider. Unknown/custom labels are discarded; if no
+safe checklist remains, the request is rejected. The assistant is
+optional and suggestions must be reviewed by the user.
 
 ## Application Pages
 
