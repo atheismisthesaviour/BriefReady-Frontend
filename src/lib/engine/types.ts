@@ -1,9 +1,12 @@
-export type ProjectType =
-  | "website"
-  | "web_app"
-  | "logo_branding"
-  | "video_media"
-  | "general";
+export const PROJECT_TYPES = [
+  "website",
+  "web_app",
+  "logo_branding",
+  "video_media",
+  "general",
+] as const;
+
+export type ProjectType = (typeof PROJECT_TYPES)[number];
 
 export type RequirementCategory = "confirmed" | "unclear" | "missing";
 
