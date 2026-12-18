@@ -575,7 +575,7 @@ export function BriefReadyProvider({
     <BriefReadyContext.Provider
       value={{
         ...state,
-        isHydrated,
+        isHydrated: isHydrated && remoteReady,
         engineConnected: isAnalysisEngineConnected(),
         startNewProject,
         loadRound1Demo,
