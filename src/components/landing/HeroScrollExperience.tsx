@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { ArrowDown, ArrowRight, LoaderCircle } from "lucide-react";
 
 const TOTAL_FRAMES = 244;
 
@@ -77,6 +77,7 @@ export function HeroScrollExperience() {
   const rafDrawRef = useRef<number | null>(null);
 
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [isFrameReady, setIsFrameReady] = useState(false);
 
   const syncCanvasSize = useCallback(() => {
     const canvas = canvasRef.current;
@@ -86,7 +87,8 @@ export function HeroScrollExperience() {
     const rect = container.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const compactViewport = window.matchMedia("(max-width: 1023px)").matches;
+    const dpr = Math.min(window.devicePixelRatio || 1, compactViewport ? 1.5 : 2);
     const targetW = Math.round(rect.width * dpr);
     const targetH = Math.round(rect.height * dpr);
 
@@ -159,7 +161,7 @@ export function HeroScrollExperience() {
     [drawFrame]
   );
 
-  // Preload & decode all 244 frames via bounded 4-worker queue (coarse pass first)
+  // Preload frames with an adaptive, bounded worker queue (coarse pass first)
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (mq.matches) {
@@ -210,19 +212,28 @@ export function HeroScrollExperience() {
       }
     };
 
-    // Build priority order: Frame 0, then every 6th frame across timeline, then remaining frames
+    // Load fewer frames on compact / data-saving devices. drawFrame falls back
+    // to the nearest decoded frame, keeping the scroll experience usable.
+    const compactViewport = window.matchMedia("(max-width: 1023px)").matches;
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean };
+    }).connection;
+    const saveData = connection?.saveData === true;
+    const frameStep = saveData ? 3 : compactViewport ? 2 : 1;
+
+    // Build a coarse-first queue so early scroll positions become available quickly.
     const queue: number[] = [0];
     const seen = new Set<number>([0]);
-    for (let i = 6; i < TOTAL_FRAMES; i += 6) {
+    for (let i = frameStep * 6; i < TOTAL_FRAMES; i += frameStep * 6) {
       queue.push(i);
       seen.add(i);
     }
-    for (let i = 1; i < TOTAL_FRAMES; i++) {
+    for (let i = frameStep; i < TOTAL_FRAMES; i += frameStep) {
       if (!seen.has(i)) queue.push(i);
     }
 
     let cursor = 0;
-    const workerCount = 4;
+    const workerCount = saveData ? 1 : compactViewport ? 2 : 3;
     const runWorker = async () => {
       while (!cancelled && cursor < queue.length) {
         const nextIdx = queue[cursor++];
@@ -233,6 +244,7 @@ export function HeroScrollExperience() {
     // Paint frame 0 immediately, then launch 4 concurrent preloader workers
     loadFrame(0).then(() => {
       if (!cancelled) {
+        setIsFrameReady(isDrawableReady(store[0]));
         scheduleDraw(0, true);
         ScrollTrigger.refresh();
       }
@@ -353,7 +365,10 @@ export function HeroScrollExperience() {
   if (reducedMotion) {
     return (
       <section className="relative w-full">
-        <div className="relative w-full h-[100vh] h-[100svh] overflow-hidden bg-[#292A27]">
+        <div
+          className="relative w-full h-screen overflow-hidden bg-[#292A27]"
+          style={{ height: "100svh" }}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={getFramePath(0)}
@@ -383,7 +398,9 @@ export function HeroScrollExperience() {
     <section
       ref={pinWrapperRef}
       aria-label="BriefReady full-screen scroll animation"
-      className="relative w-full h-[100vh] h-[100svh] overflow-hidden bg-[#292A27]"
+      aria-busy={!isFrameReady}
+      className="relative w-full h-screen max-w-full overflow-hidden bg-[#292A27]"
+      style={{ height: "100svh" }}
     >
       {/* First-frame fallback shown immediately while frame 0 bitmap decodes */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -391,8 +408,24 @@ export function HeroScrollExperience() {
         ref={fallbackImgRef}
         src={getFramePath(0)}
         alt="Boy and cat revealing BriefReady on a smartphone"
+        loading="eager"
+        decoding="async"
+        onLoad={() => setIsFrameReady(true)}
+        onError={() => setIsFrameReady(true)}
         className="absolute inset-0 h-full w-full object-cover object-[50%_38%] transition-opacity duration-150"
       />
+
+      {!isFrameReady && (
+        <div
+          role="status"
+          className="absolute inset-0 z-30 flex items-center justify-center p-5 pointer-events-none"
+        >
+          <div className="inline-flex max-w-full items-center gap-2.5 rounded-full border border-[#E8D8C3]/70 bg-[#292A27]/75 px-4 py-2.5 text-xs sm:text-sm font-medium text-[#FFFDF9] shadow-lg backdrop-blur-sm">
+            <LoaderCircle className="h-4 w-4 shrink-0 motion-safe:animate-spin motion-reduce:animate-none" />
+            Preparing the visual experience…
+          </div>
+        </div>
+      )}
 
       {/* Full-viewport edge-to-edge Canvas */}
       <canvas

@@ -185,13 +185,9 @@ export default function BriefEditorPage() {
                 </label>
                 <select
                   value={briefDraft.projectType}
-                  onChange={(e) =>
-                    updateBriefDraft((prev) => ({
-                      ...prev,
-                      projectType: e.target.value as ProjectType,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-[#E8D8C3] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#292A27] focus:border-[#B9512D] focus:outline-none focus:ring-2 focus:ring-[#B9512D]/15"
+                  disabled
+                  aria-describedby="project-type-help"
+                  className="w-full rounded-xl border border-[#E8D8C3] bg-[#F3E8D7] px-3.5 py-2.5 text-sm text-[#292A27] opacity-90"
                 >
                   {(Object.keys(PROJECT_TYPE_LABELS) as ProjectType[]).map(
                     (k) => (
@@ -201,6 +197,10 @@ export default function BriefEditorPage() {
                     )
                   )}
                 </select>
+                <p id="project-type-help" className="mt-1.5 text-[11px] leading-relaxed text-[#5C5952]">
+                  To change the type, return to Request Input and analyse again so the
+                  requirements, questions, and brief sections stay aligned.
+                </p>
               </div>
             </div>
 

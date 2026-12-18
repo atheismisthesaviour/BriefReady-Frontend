@@ -15,6 +15,7 @@ import {
   verifyQuoteInMessage,
 } from "@/lib/engine/adapter";
 import { registerLocalAnalysisEngine } from "@/lib/engine/local-analysis-engine";
+import { loadRemoteBriefSession, saveRemoteBriefSession } from "@/lib/supabase-session";
 import type {
   AnalysisOutput,
   BriefDraft,
@@ -190,6 +191,7 @@ export function BriefReadyProvider({
   registerLocalAnalysisEngine();
   const [state, setState] = useState<SessionState>(INITIAL_STATE);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [remoteReady, setRemoteReady] = useState(false);
   const submissionSeqRef = useRef(0);
 
   useEffect(() => {
@@ -210,6 +212,36 @@ export function BriefReadyProvider({
     });
     return () => window.cancelAnimationFrame(rafId);
   }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    let active = true;
+    loadRemoteBriefSession<SessionState>()
+      .then((remote) => {
+        if (active && remote && typeof remote.originalMessage === "string") {
+          setState(remote);
+        }
+      })
+      .catch(() => {
+        // Keep the local session available if cloud restore is unavailable.
+      })
+      .finally(() => {
+        if (active) setRemoteReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated || !remoteReady) return;
+    const timer = window.setTimeout(() => {
+      saveRemoteBriefSession(state).catch(() => {
+        // Local session remains usable when cloud save is unavailable.
+      });
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [state, isHydrated, remoteReady]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -543,7 +575,7 @@ export function BriefReadyProvider({
     <BriefReadyContext.Provider
       value={{
         ...state,
-        isHydrated,
+        isHydrated: isHydrated && remoteReady,
         engineConnected: isAnalysisEngineConnected(),
         startNewProject,
         loadRound1Demo,

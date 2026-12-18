@@ -13,16 +13,8 @@ import {
 import { AppShell } from "@/components/workspace/AppShell";
 import { useBriefReady } from "@/context/BriefReadyContext";
 import { PROJECT_TYPE_LABELS } from "@/lib/engine/adapter";
-import type { ProjectType } from "@/lib/engine/types";
+import { PROJECT_TYPES, type ProjectType } from "@/lib/engine/types";
 import { ROUND_1_SAMPLE_MESSAGE } from "@/lib/demo-data";
-
-const PROJECT_TYPES: ProjectType[] = [
-  "website",
-  "web_app",
-  "logo_branding",
-  "video_media",
-  "general",
-];
 
 export default function RequestInputPage() {
   const router = useRouter();
@@ -30,27 +22,31 @@ export default function RequestInputPage() {
     projectName: savedName,
     projectType: savedType,
     originalMessage: savedMessage,
+    isHydrated,
+    setRequestMeta,
     submitForAnalysis,
   } = useBriefReady();
 
-  const [name, setName] = useState(
-    savedName === "Untitled Client Brief" ? "" : savedName
-  );
-  const [type, setType] = useState<ProjectType>(savedType);
-  const [message, setMessage] = useState(savedMessage);
+  const [nameOverride, setNameOverride] = useState<string | null>(null);
+  const [typeOverride, setTypeOverride] = useState<ProjectType | null>(null);
+  const [messageOverride, setMessageOverride] = useState<string | null>(null);
+  const name = nameOverride ?? (savedName === "Untitled Client Brief" ? "" : savedName);
+  const type = typeOverride ?? savedType;
+  const message = messageOverride ?? savedMessage;
   const [error, setError] = useState<string | null>(null);
   const [isAnalysing, setIsAnalysing] = useState(false);
   const [showTips, setShowTips] = useState(false);
+
 
   const wordCount = message.trim() ? message.trim().split(/\s+/).length : 0;
   const lineCount = message ? message.split(/\r?\n/).length : 0;
 
   const handleInsertSample = () => {
-    setMessage(ROUND_1_SAMPLE_MESSAGE);
-    if (!name.trim()) {
-      setName("Client Website Request");
-    }
-    setType("website");
+    const nextName = name.trim() ? name : "Client Website Request";
+    setMessageOverride(ROUND_1_SAMPLE_MESSAGE);
+    setNameOverride(nextName);
+    setTypeOverride("website");
+    setRequestMeta(nextName, "website", ROUND_1_SAMPLE_MESSAGE);
     setError(null);
   };
 
@@ -67,6 +63,7 @@ export default function RequestInputPage() {
     setIsAnalysing(true);
 
     try {
+      setRequestMeta(name, type, message);
       await submitForAnalysis(name, type, message);
       router.push("/analysis-results");
     } catch (err) {
@@ -101,7 +98,11 @@ export default function RequestInputPage() {
               id="project-name"
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              disabled={!isHydrated}
+              onChange={(e) => {
+                setNameOverride(e.target.value);
+                setRequestMeta(e.target.value, type, message);
+              }}
               placeholder="e.g. Studio Website Redesign"
               className="w-full rounded-xl border border-[#E8D8C3] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#292A27] placeholder:text-[#9A9389] focus:border-[#B9512D] focus:outline-none focus:ring-2 focus:ring-[#B9512D]/20"
             />
@@ -118,7 +119,12 @@ export default function RequestInputPage() {
             <select
               id="project-type"
               value={type}
-              onChange={(e) => setType(e.target.value as ProjectType)}
+              disabled={!isHydrated}
+              onChange={(e) => {
+                const nextType = e.target.value as ProjectType;
+                setTypeOverride(nextType);
+                setRequestMeta(name, nextType, message);
+              }}
               className="w-full rounded-xl border border-[#E8D8C3] bg-[#FFFDF9] px-3.5 py-2.5 text-sm text-[#292A27] focus:border-[#B9512D] focus:outline-none focus:ring-2 focus:ring-[#B9512D]/20"
             >
               {PROJECT_TYPES.map((t) => (
@@ -142,6 +148,7 @@ export default function RequestInputPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={!isHydrated}
                 onClick={() => setShowTips((v) => !v)}
                 aria-expanded={showTips}
                 className="inline-flex items-center gap-1 rounded-full border border-[#E8D8C3] bg-[#FFFDF9] px-3 py-1 text-xs font-medium text-[#5C5952] hover:text-[#292A27] transition-colors cursor-pointer"
@@ -151,6 +158,7 @@ export default function RequestInputPage() {
               </button>
               <button
                 type="button"
+                disabled={!isHydrated}
                 onClick={handleInsertSample}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D8C3] bg-[#F3E8D7] px-3 py-1 text-xs font-semibold text-[#292A27] hover:bg-[#E8D8C3] transition-colors cursor-pointer"
               >
@@ -172,8 +180,10 @@ export default function RequestInputPage() {
             id="client-message"
             rows={9}
             value={message}
+            disabled={!isHydrated}
             onChange={(e) => {
-              setMessage(e.target.value);
+              setMessageOverride(e.target.value);
+              setRequestMeta(name, type, e.target.value);
               if (error && e.target.value.trim()) setError(null);
             }}
             placeholder='Paste the client message here... e.g. "Build a website. It should have a form and my contact details. I will send the logo. Do it quickly, and make it modern."'
@@ -187,7 +197,7 @@ export default function RequestInputPage() {
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C5952]">
             <span className="inline-flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5 text-[#2B6649]" />
-              Kept local in your browser.
+              Saved to your private session.
             </span>
             <span>
               {wordCount} {wordCount === 1 ? "word" : "words"} · {message.length}{" "}
@@ -209,12 +219,13 @@ export default function RequestInputPage() {
         <div className="pt-2 flex justify-end border-t border-[#E8D8C3]">
           <button
             type="submit"
-            disabled={isAnalysing}
-            className="inline-flex items-center gap-2 rounded-full bg-[#B9512D] px-7 py-3 text-sm sm:text-base font-semibold text-[#FFFDF9] shadow-sm hover:bg-[#A04222] disabled:opacity-75 transition-all cursor-pointer"
+            disabled={isAnalysing || !isHydrated}
+            aria-busy={isAnalysing}
+            className="inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-[#B9512D] px-5 py-3 text-center text-sm sm:px-7 sm:text-base font-semibold text-[#FFFDF9] shadow-sm hover:bg-[#A04222] disabled:opacity-75 transition-all cursor-pointer"
           >
             {isAnalysing ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin motion-reduce:animate-none" />
                 Analysing Request...
               </>
             ) : (

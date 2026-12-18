@@ -487,33 +487,13 @@ function splitClauses(message: string): string[] {
 }
 
 /**
- * Infers the most accurate ProjectType when the default "website" selection is
- * passed alongside a clearly app-, branding-, or video-focused request.
+ * The user's project-type selection is authoritative. Message content must
+ * never silently replace an explicit choice during analysis or navigation.
  */
 export function resolveProjectType(
-  originalMessage: string,
+  _originalMessage: string,
   selectedType: ProjectType
 ): ProjectType {
-  if (selectedType !== "website") return selectedType;
-
-  const hasWebAppSignals =
-    /\b(task\s+management\s+app|web\s+app(?:lication)?|saas|dashboard\s+and|create\s+tasks|team\s*members?|email\s+notifications?)\b/i.test(
-      originalMessage
-    ) && !/\bwebsite\b/i.test(originalMessage);
-  if (hasWebAppSignals) return "web_app";
-
-  const hasBrandingSignals =
-    /\b(design\s+(?:a|our|my)?\s*logo|brand\s+identity|wordmark|logomark)\b/i.test(
-      originalMessage
-    ) && !/\b(website|web\s+app)\b/i.test(originalMessage);
-  if (hasBrandingSignals) return "logo_branding";
-
-  const hasVideoSignals =
-    /\b(promo\s+video|product\s+video|edit\s+(?:a|the|our)?\s*video|reels?)\b/i.test(
-      originalMessage
-    ) && !/\b(website|web\s+app)\b/i.test(originalMessage);
-  if (hasVideoSignals) return "video_media";
-
   return selectedType;
 }
 

@@ -79,8 +79,8 @@ test("REGRESSION (Test Case B): Task Management Web App extracts all 6 confirmed
   const msg =
     "I want to build a task management app for small teams. Users should be able to create tasks, assign them to team members, set deadlines and track progress. It should have a dashboard and email notifications. The app should be simple and fast. We might add file attachments later.";
 
-  // Even when dropdown defaults to "website", engine auto-detects web_app
-  const out = analyzeLocally(msg, "website");
+  // The selected project type is explicit and remains authoritative.
+  const out = analyzeLocally(msg, "web_app");
   assert.equal(out.projectType, "web_app");
   assert.equal(out.briefDraft?.projectType, "web_app");
   assert.equal(out.briefDraft?.projectName, "Small Team Task Management App");
@@ -277,6 +277,15 @@ test("exact quote verification & confirmed vs unclear vs refusal classification"
     assert.equal(req.clientQuote, null);
     assert.equal(req.quoteVerified, false);
   }
+});
+
+test("respects an explicit Website selection even when the message mentions an app", () => {
+  const out = analyzeLocally(
+    "I want to build a task management app for small teams.",
+    "website"
+  );
+  assert.equal(out.projectType, "website");
+  assert.equal(out.briefDraft?.projectType, "website");
 });
 
 test("supports all five project types with project-specific checklists and BriefDraft", () => {
