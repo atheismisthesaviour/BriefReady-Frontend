@@ -38,11 +38,10 @@ test.describe('Strict Reviewer Audit', () => {
       )
       expect(landingOverflow).toBe(false)
 
-      // Team buttons (6)
+      // Team buttons (5)
       const teamNames = [
         'Srijan Chatterjee',
         'Misba Miraj',
-        'Anisha Saha',
         'Divye Garg',
         'Dheer',
         'Amrita Ghorai',
