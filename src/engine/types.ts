@@ -8,6 +8,8 @@ export type Priority = 'high' | 'medium' | 'low'
 
 export type ClausePolarity = 'request' | 'refusal' | 'doubt' | 'neutral'
 
+export type ProjectTypeId = 'website' | 'logo' | 'app' | 'video' | 'general'
+
 export type ChecklistId =
   | 'purpose'
   | 'pages'
@@ -24,6 +26,18 @@ export type ChecklistId =
   | 'client_assets'
   | 'budget'
   | 'definition_of_done'
+  | 'audience'
+  | 'logo_usage'
+  | 'colors'
+  | 'file_formats'
+  | 'platforms'
+  | 'core_flows'
+  | 'integrations'
+  | 'footage'
+  | 'duration'
+  | 'aspect_ratio'
+  | 'audio_captions'
+  | 'deliverables'
 
 export type ChecklistGroup = 'core' | 'feature' | 'logistics'
 
@@ -68,7 +82,7 @@ export interface ChecklistItem {
 }
 
 export interface Analysis {
-  projectType: string | null
+  projectType: ProjectTypeId | null
   points: Point[]
   questions: Question[]
   brief: BriefField[]
@@ -83,6 +97,19 @@ export interface ChecklistItemDef {
   priority: Priority
   priorityRank: number
   keywords: readonly string[]
+}
+
+export interface ProjectTypeCue {
+  phrase: string
+  weight: number
+  excludeIfPrecededBy?: readonly string[]
+}
+
+export interface ProjectTypeDef {
+  id: ProjectTypeId
+  label: string
+  cues: readonly ProjectTypeCue[]
+  checklist: readonly ChecklistItemDef[]
 }
 
 export interface CueEntry {
@@ -110,6 +137,7 @@ export interface SampleRequest {
 }
 
 export interface AnalyzeOptions {
+  projectType?: ProjectTypeId
   vagueWords?: readonly VagueWordEntry[]
   checklist?: readonly ChecklistItemDef[]
   shortForms?: Readonly<Record<string, ShortFormEntry>>

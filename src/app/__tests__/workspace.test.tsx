@@ -231,4 +231,24 @@ describe('BriefWorkspace component & every button', () => {
     fireEvent.click(screen.getByRole('button', { name: /reset workspace/i }))
     expect(screen.getByText('Recovered ok')).toBeInTheDocument()
   })
+
+  it('auto-detects project type, displays it, and lets the user change it', () => {
+    render(<BriefWorkspace />)
+
+    fireEvent.change(screen.getByLabelText(/client message/i), {
+      target: { value: 'Can you edit my video and make it look better?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /analyse/i }))
+
+    const typeSelect = screen.getByLabelText(/project type/i) as HTMLSelectElement
+    expect(typeSelect.value).toBe('video')
+    expect(screen.getByText('Detected')).toBeInTheDocument()
+    expect(screen.getByText('Raw footage')).toBeInTheDocument()
+
+    // Change project type to general
+    fireEvent.change(typeSelect, { target: { value: 'general' } })
+    expect(typeSelect.value).toBe('general')
+    expect(screen.getByText('Selected')).toBeInTheDocument()
+    expect(screen.getByText('Deliverables')).toBeInTheDocument()
+  })
 })

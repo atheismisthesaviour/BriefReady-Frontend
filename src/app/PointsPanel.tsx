@@ -3,11 +3,13 @@
 import { useState } from 'react'
 import { Pencil, Plus, Trash2, Check, X } from 'lucide-react'
 import { WEBSITE_CHECKLIST } from '@/src/engine'
-import type { ChecklistId, Label, Point } from '@/src/engine'
+import type { ChecklistId, ChecklistItemDef, Label, Point } from '@/src/engine'
 import { LABEL_META, StatusBadge } from './StatusBadge'
+import { CHECKLIST_LABELS } from './helpers'
 
 interface PointsPanelProps {
   points: readonly Point[]
+  checklist?: readonly ChecklistItemDef[]
   selectedPointId: string | null
   onSelectPoint: (pointId: string | null) => void
   onUpdatePoint: (id: string, patch: { text: string; label: Label }) => void
@@ -18,12 +20,9 @@ interface PointsPanelProps {
 
 const GROUP_ORDER: readonly Label[] = ['confirmed', 'unclear', 'missing', 'not_requested']
 
-const CHECKLIST_LABELS: Record<ChecklistId, string> = Object.fromEntries(
-  WEBSITE_CHECKLIST.map((item) => [item.id, item.label])
-) as Record<ChecklistId, string>
-
 export function PointsPanel({
   points,
+  checklist = WEBSITE_CHECKLIST,
   selectedPointId,
   onSelectPoint,
   onUpdatePoint,
@@ -95,7 +94,7 @@ export function PointsPanel({
                 onChange={(e) => setNewChecklistId(e.target.value as ChecklistId)}
                 className="min-h-[44px] rounded-xl border border-[#111314]/25 bg-[#FBF7EE] px-3 text-sm font-medium text-[#111314]"
               >
-                {WEBSITE_CHECKLIST.map((item) => (
+                {checklist.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.label}
                   </option>

@@ -89,3 +89,76 @@ test('end-to-end /app flow: paste, analyse, edit, reorder, answer, copy', async 
   expect(pageErrors).toEqual([])
   expect(outboundCalls).toEqual([])
 })
+
+test('Suggest questions sends only enum payload, marks results Suggested, and works without key', async ({
+  page,
+}) => {
+  await page.goto('/app')
+
+  const secretClientMessage =
+    'Hello from Priya Kowalski at Velvet Espresso (call 9876543210, budget $4,500). Build a modern website with a contact form.'
+  await page.getByLabel('Client message').fill(secretClientMessage)
+  await page.getByRole('button', { name: 'Analyse' }).click()
+
+  // 1. Live server request sends only enum payload and handles configured/unconfigured/offline cleanly
+  await page.getByRole('tab', { name: /Questions/ }).click()
+  const [liveReq] = await Promise.all([
+    page.waitForRequest((req) => req.url().endsWith('/api/suggest-questions') && req.method() === 'POST'),
+    page.getByRole('button', { name: 'Suggest questions' }).click(),
+  ])
+  const liveRawBody = liveReq.postData() ?? ''
+  for (const leak of ['Priya', 'Kowalski', 'Velvet', 'Espresso', '9876543210', '4,500', 'modern']) {
+    expect(liveRawBody.toLowerCase()).not.toContain(leak.toLowerCase())
+  }
+  await expect(
+    page
+      .getByRole('region', { name: 'Suggested questions' })
+      .or(page.getByRole('status'))
+  ).toBeVisible()
+
+  // 2. Without a key / on 503 failure, status notice appears and rest of app keeps working
+  await page.route('**/api/suggest-questions', async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: 'Suggestions are unavailable because OpenRouter is not configured.',
+        code: 'not_configured',
+      }),
+    })
+  })
+  await page.getByRole('button', { name: 'Suggest questions' }).click()
+  await expect(page.getByRole('status')).toContainText(/not configured|unavailable/i)
+  await page.unroute('**/api/suggest-questions')
+
+  // 3. When provider returns suggestions, user adds explicitly and brief stays untouched
+  await page.route('**/api/suggest-questions', async (route) => {
+    const raw = route.request().postData() ?? ''
+    const json = JSON.parse(raw) as { projectType: string; items: { checklistId: string; label: string }[] }
+    expect(Object.keys(json).sort()).toEqual(['items', 'projectType'])
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        suggestions: [
+          { id: 's-1', text: 'Will you need multilingual pages?', priority: 'low' },
+        ],
+      }),
+    })
+  })
+
+  await page.getByRole('button', { name: 'Suggest questions' }).click()
+  const suggestedRegion = page.getByRole('region', { name: 'Suggested questions' })
+  await expect(suggestedRegion).toBeVisible()
+  await expect(suggestedRegion.getByText('Suggested', { exact: true })).toBeVisible()
+
+  await suggestedRegion.getByRole('button', { name: 'Add suggested question 1' }).click()
+  await expect(suggestedRegion).toBeHidden()
+  await expect(page.getByText('Suggested', { exact: true })).toBeVisible()
+  await expect(page.getByLabel(/^Question \d+$/).last()).toHaveValue(
+    'Will you need multilingual pages?'
+  )
+
+  await page.getByRole('tab', { name: 'Brief', exact: true }).click()
+  await expect(page.getByLabel('Project', { exact: true })).not.toHaveValue(/multilingual/i)
+})

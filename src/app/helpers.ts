@@ -1,5 +1,13 @@
-import { TBC, WEBSITE_CHECKLIST } from '@/src/engine'
-import type { BriefField, ChecklistId, ChecklistItem, Label, Point, Question } from '@/src/engine'
+import { ALL_CHECKLIST_ITEMS, CHECKLISTS_BY_TYPE, TBC } from '@/src/engine'
+import type {
+  BriefField,
+  ChecklistId,
+  ChecklistItem,
+  Label,
+  Point,
+  ProjectTypeId,
+  Question,
+} from '@/src/engine'
 
 export interface MessageSegment {
   text: string
@@ -25,7 +33,7 @@ const FEATURE_IDS: readonly ChecklistId[] = [
   'feature_gallery',
 ]
 
-const CORE_BRIEF_ORDER: readonly {
+const CORE_WEBSITE_BRIEF_ORDER: readonly {
   key: BriefField['key']
   label: string
   checklistId?: ChecklistId
@@ -48,8 +56,8 @@ const CONDITIONAL_STATED_FIELDS: readonly {
   { key: 'definition_of_done', label: 'Constraints & sign-off' },
 ]
 
-const CHECKLIST_LABELS: Record<ChecklistId, string> = Object.fromEntries(
-  WEBSITE_CHECKLIST.map((item) => [item.id, item.label])
+export const CHECKLIST_LABELS: Record<ChecklistId, string> = Object.fromEntries(
+  ALL_CHECKLIST_ITEMS.map((item) => [item.id, item.label])
 ) as Record<ChecklistId, string>
 
 export function buildMessageSegments(
@@ -116,7 +124,8 @@ export function buildMessageSegments(
 export function syncBriefFromPoints(
   points: readonly Point[],
   previousBrief: readonly BriefField[],
-  editedKeys: ReadonlySet<string>
+  editedKeys: ReadonlySet<string>,
+  projectType: ProjectTypeId | null = 'website'
 ): BriefField[] {
   const byChecklist = new Map<ChecklistId, Point[]>()
   for (const pt of points) {
@@ -131,61 +140,95 @@ export function syncBriefFromPoints(
   }
 
   const fields: BriefField[] = []
+  const effectiveType: ProjectTypeId = projectType ?? 'website'
 
-  for (const spec of CORE_BRIEF_ORDER) {
-    if (editedKeys.has(spec.key)) {
-      const existing = prevMap.get(spec.key)
-      if (existing) {
-        fields.push(existing)
+  if (effectiveType === 'website') {
+    for (const spec of CORE_WEBSITE_BRIEF_ORDER) {
+      if (editedKeys.has(spec.key)) {
+        const existing = prevMap.get(spec.key)
+        if (existing) {
+          fields.push(existing)
+          continue
+        }
+      }
+
+      if (spec.key === 'features') {
+        const featurePoints = FEATURE_IDS.flatMap((id) => byChecklist.get(id) ?? [])
+        const confirmed = featurePoints.filter((p) => p.label === 'confirmed')
+        const hasUnclear = featurePoints.some((p) => p.label === 'unclear')
+
+        if (confirmed.length > 0) {
+          fields.push({
+            key: 'features',
+            label: spec.label,
+            value: confirmed.map((p) => p.text).join(', '),
+            status: 'confirmed',
+          })
+        } else {
+          fields.push({
+            key: 'features',
+            label: spec.label,
+            value: TBC,
+            status: hasUnclear ? 'unclear' : 'missing',
+          })
+        }
         continue
       }
-    }
 
-    if (spec.key === 'features') {
-      const featurePoints = FEATURE_IDS.flatMap((id) => byChecklist.get(id) ?? [])
-      const confirmed = featurePoints.filter((p) => p.label === 'confirmed')
-      const hasUnclear = featurePoints.some((p) => p.label === 'unclear')
+      const cid = spec.checklistId!
+      const pts = byChecklist.get(cid) ?? []
+      const confirmed = pts.filter((p) => p.label === 'confirmed')
 
       if (confirmed.length > 0) {
         fields.push({
-          key: 'features',
+          key: spec.key,
           label: spec.label,
-          value: confirmed.map((p) => p.text).join(', '),
+          value: confirmed.map((p) => p.text).join('; '),
           status: 'confirmed',
         })
       } else {
+        const status: Label = pts.some((p) => p.label === 'unclear')
+          ? 'unclear'
+          : pts.some((p) => p.label === 'not_requested')
+            ? 'not_requested'
+            : 'missing'
         fields.push({
-          key: 'features',
+          key: spec.key,
           label: spec.label,
           value: TBC,
-          status: hasUnclear ? 'unclear' : 'missing',
+          status,
         })
       }
-      continue
     }
+  } else {
+    const checklist = CHECKLISTS_BY_TYPE[effectiveType]
+    for (const def of checklist) {
+      if (def.id === 'budget' || def.id === 'definition_of_done') continue
 
-    const cid = spec.checklistId!
-    const pts = byChecklist.get(cid) ?? []
-    const confirmed = pts.filter((p) => p.label === 'confirmed')
+      if (editedKeys.has(def.id)) {
+        const existing = prevMap.get(def.id)
+        if (existing) {
+          fields.push(existing)
+          continue
+        }
+      }
 
-    if (confirmed.length > 0) {
+      const pts = byChecklist.get(def.id) ?? []
+      const confirmed = pts.filter((p) => p.label === 'confirmed')
+      if (pts.some((p) => p.label === 'not_requested') && confirmed.length === 0) {
+        continue
+      }
+
       fields.push({
-        key: spec.key,
-        label: spec.label,
-        value: confirmed.map((p) => p.text).join('; '),
-        status: 'confirmed',
-      })
-    } else {
-      const status: Label = pts.some((p) => p.label === 'unclear')
-        ? 'unclear'
-        : pts.some((p) => p.label === 'not_requested')
-          ? 'not_requested'
-          : 'missing'
-      fields.push({
-        key: spec.key,
-        label: spec.label,
-        value: TBC,
-        status,
+        key: def.id,
+        label: def.id === 'purpose' ? 'Project' : def.label,
+        value: confirmed.length > 0 ? confirmed.map((p) => p.text).join('; ') : TBC,
+        status:
+          confirmed.length > 0
+            ? 'confirmed'
+            : pts.some((p) => p.label === 'unclear')
+              ? 'unclear'
+              : 'missing',
       })
     }
   }
@@ -274,14 +317,7 @@ export function syncChecklistFromPoints(
           tbc: false,
           source: pt.source === 'client_reply' ? 'client_reply' : 'engine',
         }
-      } else if (
-        pt.checklistId === 'content' ||
-        pt.checklistId === 'form_fields' ||
-        pt.checklistId === 'style' ||
-        pt.checklistId === 'deadline' ||
-        pt.checklistId === 'client_assets' ||
-        pt.checklistId === 'definition_of_done'
-      ) {
+      } else if (pt.checklistId !== 'purpose' && pt.checklistId !== 'budget') {
         derived = {
           id,
           checklistId: pt.checklistId,
@@ -301,14 +337,17 @@ export function syncChecklistFromPoints(
         source: pt.source === 'client_reply' ? 'client_reply' : 'engine',
       }
     } else if (
-      pt.checklistId === 'pages' ||
-      pt.checklistId === 'content' ||
-      pt.checklistId === 'deadline' ||
-      pt.checklistId === 'style' ||
-      pt.checklistId === 'client_assets' ||
-      (pt.checklistId === 'form_fields' &&
-        points.some((p) => p.checklistId === 'feature_form' && p.label !== 'missing' && p.label !== 'not_requested')) ||
-      (isFeature && pt.label === 'unclear')
+      pt.checklistId !== 'purpose' &&
+      pt.checklistId !== 'budget' &&
+      pt.checklistId !== 'definition_of_done' &&
+      (pt.checklistId !== 'form_fields' ||
+        points.some(
+          (p) =>
+            p.checklistId === 'feature_form' &&
+            p.label !== 'missing' &&
+            p.label !== 'not_requested'
+        )) &&
+      (!isFeature || pt.label === 'unclear')
     ) {
       derived = {
         id,

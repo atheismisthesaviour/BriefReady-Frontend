@@ -6,6 +6,8 @@ import { ArrowLeft, Check, Copy, RotateCcw, Sparkles } from 'lucide-react'
 import {
   analyse,
   applyClientReply,
+  CHECKLISTS_BY_TYPE,
+  PROJECT_TYPES,
   SAMPLE_REQUESTS,
   VAGUE_WORDS,
 } from '@/src/engine'
@@ -16,6 +18,7 @@ import type {
   Label,
   Point,
   Priority,
+  ProjectTypeId,
   Question,
   VagueWordEntry,
 } from '@/src/engine'
@@ -26,6 +29,8 @@ import { PointsPanel } from './PointsPanel'
 import { QuestionsPanel } from './QuestionsPanel'
 import { LABEL_META } from './StatusBadge'
 import { VagueWordsPanel } from './VagueWordsPanel'
+import { buildSuggestQuestionsPayload } from './suggest-payload'
+import type { SuggestedQuestionItem } from './suggest-payload'
 import {
   allToText,
   copyTextWithFallback,
@@ -48,10 +53,16 @@ const TABS: readonly { id: TabId; label: string; mobileOnly?: boolean }[] = [
 export function BriefWorkspace() {
   const [input, setInput] = useState('')
   const [submitted, setSubmitted] = useState<string | null>(null)
+  const [projectType, setProjectType] = useState<ProjectTypeId | null>(null)
+  const [isTypeOverridden, setIsTypeOverridden] = useState(false)
+  const [pendingTypeChange, setPendingTypeChange] = useState<ProjectTypeId | null>(null)
   const [points, setPoints] = useState<Point[]>([])
   const [brief, setBrief] = useState<BriefField[]>([])
   const [checklist, setChecklist] = useState<ChecklistItem[]>([])
   const [questions, setQuestions] = useState<Question[]>([])
+  const [suggestedQuestions, setSuggestedQuestions] = useState<SuggestedQuestionItem[]>([])
+  const [suggestLoading, setSuggestLoading] = useState(false)
+  const [suggestError, setSuggestError] = useState<string | null>(null)
   const [vagueWords, setVagueWords] = useState<VagueWordEntry[]>(() => [...VAGUE_WORDS])
 
   const [activeTab, setActiveTab] = useState<TabId>('points')
@@ -70,17 +81,26 @@ export function BriefWorkspace() {
     window.scrollTo(0, 0)
   }, [])
 
-  const runAnalysis = (textToAnalyse: string) => {
-    const result = analyse(textToAnalyse, { vagueWords })
+  const runAnalysis = (textToAnalyse: string, forcedType?: ProjectTypeId) => {
+    const result = analyse(textToAnalyse, {
+      vagueWords,
+      projectType: forcedType,
+    })
     const emptySet = new Set<string>()
     editedBriefKeysRef.current = emptySet
     editedChecklistIdsRef.current = new Set<string>()
 
     setSubmitted(textToAnalyse)
+    setProjectType(result.projectType)
+    setIsTypeOverridden(Boolean(forcedType))
+    setPendingTypeChange(null)
     setPoints(result.points)
-    setBrief(syncBriefFromPoints(result.points, [], emptySet))
+    setBrief(syncBriefFromPoints(result.points, [], emptySet, result.projectType))
     setChecklist(syncChecklistFromPoints(result.points, [], new Set()))
     setQuestions(result.questions)
+    setSuggestedQuestions([])
+    setSuggestLoading(false)
+    setSuggestError(null)
     setSelectedPointId(null)
     setHasManualEdits(false)
     setConfirmReanalyse(false)
@@ -95,10 +115,21 @@ export function BriefWorkspace() {
     e.preventDefault()
     if (input.trim().length === 0) return
     if (submitted !== null && hasManualEdits) {
+      setPendingTypeChange(null)
       setConfirmReanalyse(true)
       return
     }
     runAnalysis(input)
+  }
+
+  const handleProjectTypeChange = (nextType: ProjectTypeId) => {
+    if (submitted === null) return
+    if (hasManualEdits) {
+      setPendingTypeChange(nextType)
+      setConfirmReanalyse(true)
+      return
+    }
+    runAnalysis(submitted, nextType)
   }
 
   const handleTryExample = () => {
@@ -111,10 +142,16 @@ export function BriefWorkspace() {
   const handleClear = () => {
     setInput('')
     setSubmitted(null)
+    setProjectType(null)
+    setIsTypeOverridden(false)
+    setPendingTypeChange(null)
     setPoints([])
     setBrief([])
     setChecklist([])
     setQuestions([])
+    setSuggestedQuestions([])
+    setSuggestLoading(false)
+    setSuggestError(null)
     setSelectedPointId(null)
     setHasManualEdits(false)
     setConfirmReanalyse(false)
@@ -127,7 +164,9 @@ export function BriefWorkspace() {
     forceRefreshChecklistIds?: ReadonlySet<ChecklistId>
   ) => {
     setPoints(nextPoints)
-    setBrief((prev) => syncBriefFromPoints(nextPoints, prev, editedBriefKeysRef.current))
+    setBrief((prev) =>
+      syncBriefFromPoints(nextPoints, prev, editedBriefKeysRef.current, projectType)
+    )
     setChecklist((prev) =>
       syncChecklistFromPoints(
         nextPoints,
@@ -238,7 +277,10 @@ export function BriefWorkspace() {
     const trimmed = answer.trim()
     if (!trimmed) return
 
-    const nextPoints = applyClientReply(points, question, trimmed, { vagueWords })
+    const nextPoints = applyClientReply(points, question, trimmed, {
+      vagueWords,
+      projectType: projectType ?? undefined,
+    })
     const targetIds = new Set<ChecklistId>(question.checklistIds)
     for (const cid of targetIds) {
       // Allow brief & checklist items answered by client reply to refresh unless another item was edited
@@ -281,6 +323,98 @@ export function BriefWorkspace() {
     }
     setQuestions((prev) => [...prev, added])
     setHasManualEdits(true)
+  }
+
+  const handleSuggestQuestions = async () => {
+    if (suggestLoading || points.length === 0) return
+
+    const payload = buildSuggestQuestionsPayload(projectType, points)
+    if (payload.items.length === 0) return
+
+    setSuggestLoading(true)
+    setSuggestError(null)
+    setActiveTab('questions')
+
+    try {
+      const res = await fetch('/api/suggest-questions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      const body: unknown = await res.json().catch(() => null)
+      if (!res.ok) {
+        const message =
+          typeof body === 'object' &&
+          body !== null &&
+          'error' in body &&
+          typeof (body as { error?: unknown }).error === 'string'
+            ? (body as { error: string }).error
+            : 'Suggestions unavailable right now. Your brief and checklist still work normally.'
+        setSuggestError(message)
+        return
+      }
+
+      const rawSuggestions =
+        typeof body === 'object' &&
+        body !== null &&
+        'suggestions' in body &&
+        Array.isArray((body as { suggestions?: unknown }).suggestions)
+          ? (body as { suggestions: unknown[] }).suggestions
+          : []
+
+      const existingLower = new Set(questions.map((q) => q.text.trim().toLowerCase()))
+      const valid: SuggestedQuestionItem[] = []
+      for (const entry of rawSuggestions) {
+        if (
+          typeof entry === 'object' &&
+          entry !== null &&
+          typeof (entry as SuggestedQuestionItem).id === 'string' &&
+          typeof (entry as SuggestedQuestionItem).text === 'string' &&
+          ((entry as SuggestedQuestionItem).priority === 'high' ||
+            (entry as SuggestedQuestionItem).priority === 'medium' ||
+            (entry as SuggestedQuestionItem).priority === 'low')
+        ) {
+          const text = (entry as SuggestedQuestionItem).text.trim()
+          if (text && !existingLower.has(text.toLowerCase())) {
+            valid.push({
+              id: (entry as SuggestedQuestionItem).id,
+              text,
+              priority: (entry as SuggestedQuestionItem).priority,
+            })
+          }
+        }
+      }
+
+      if (valid.length === 0) {
+        setSuggestError('No new suggestions returned.')
+        return
+      }
+
+      setSuggestedQuestions(valid)
+    } catch {
+      setSuggestError('Could not reach suggestions service. Your brief and checklist still work normally.')
+    } finally {
+      setSuggestLoading(false)
+    }
+  }
+
+  const handleAddSuggestedQuestion = (suggestion: SuggestedQuestionItem) => {
+    setSuggestedQuestions((prev) => prev.filter((item) => item.id !== suggestion.id))
+    manualCounterRef.current += 1
+    const added: Question = {
+      id: `suggested-q-${manualCounterRef.current}`,
+      checklistIds: [],
+      text: suggestion.text,
+      priority: suggestion.priority,
+      origin: 'suggested',
+    }
+    setQuestions((prev) => [...prev, added])
+    setHasManualEdits(true)
+  }
+
+  const handleDismissSuggestedQuestion = (id: string) => {
+    setSuggestedQuestions((prev) => prev.filter((item) => item.id !== id))
   }
 
   const handleCopyAll = async () => {
@@ -380,18 +514,31 @@ export function BriefWorkspace() {
                 </button>
               </div>
 
-              <button
-                type="submit"
-                disabled={input.trim().length === 0}
-                style={{
-                  ['--ws-sweep-bg' as string]: '#EB5D33',
-                  ['--ws-sweep-ink' as string]: '#111314',
-                }}
-                className="ws-btn-sweep inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border-2 border-[#111314] bg-[#111314] px-6 text-sm font-semibold text-[#FBF7EE] disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                <Sparkles className="size-4" aria-hidden="true" />
-                <span>Analyse</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {submitted === null && (
+                  <button
+                    type="button"
+                    disabled
+                    title="Analyse a client message first"
+                    className="inline-flex min-h-[44px] cursor-not-allowed items-center gap-2 rounded-full border border-[#111314]/25 bg-white px-4 text-xs font-semibold text-[#111314] opacity-40"
+                  >
+                    <Sparkles className="size-4" aria-hidden="true" />
+                    <span>Suggest questions</span>
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={input.trim().length === 0}
+                  style={{
+                    ['--ws-sweep-bg' as string]: '#EB5D33',
+                    ['--ws-sweep-ink' as string]: '#111314',
+                  }}
+                  className="ws-btn-sweep inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border-2 border-[#111314] bg-[#111314] px-6 text-sm font-semibold text-[#FBF7EE] disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <Sparkles className="size-4" aria-hidden="true" />
+                  <span>Analyse</span>
+                </button>
+              </div>
             </div>
           </form>
 
@@ -402,19 +549,28 @@ export function BriefWorkspace() {
               className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-[#111314] bg-[#EB5D33]/15 p-4"
             >
               <p id="reanalyse-confirm-title" className="text-sm font-semibold text-[#111314]">
-                Re-analysing will replace your manual edits.
+                {pendingTypeChange
+                  ? 'Changing project type will replace your manual edits.'
+                  : 'Re-analysing will replace your manual edits.'}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => runAnalysis(input)}
+                  onClick={() =>
+                    pendingTypeChange
+                      ? runAnalysis(submitted ?? input, pendingTypeChange)
+                      : runAnalysis(input)
+                  }
                   className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[#111314] px-5 text-xs font-semibold text-[#FBF7EE]"
                 >
                   Replace edits
                 </button>
                 <button
                   type="button"
-                  onClick={() => setConfirmReanalyse(false)}
+                  onClick={() => {
+                    setPendingTypeChange(null)
+                    setConfirmReanalyse(false)
+                  }}
                   className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border border-[#111314]/30 bg-white px-5 text-xs font-semibold text-[#111314]"
                 >
                   Keep edits
@@ -438,40 +594,75 @@ export function BriefWorkspace() {
         ) : (
           <section ref={resultsRef} aria-label="Analysis results" className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#111314]/15 pb-4">
-              <ul aria-label="Summary counts" className="flex flex-wrap items-center gap-2.5">
-                {(['confirmed', 'unclear', 'missing', 'not_requested'] as const).map((lbl) => {
-                  const { text, Icon } = LABEL_META[lbl]
-                  return (
-                    <li
-                      key={lbl}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#111314]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#111314]"
-                    >
-                      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span className="tabular-nums">{counts[lbl]}</span>
-                      <span>{text}</span>
-                    </li>
-                  )
-                })}
-              </ul>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2 rounded-full border border-[#111314]/20 bg-white pl-3 pr-1.5 py-1">
+                  <label htmlFor="project-type-select" className="text-xs font-semibold text-[#111314]/70">
+                    Type
+                  </label>
+                  <select
+                    id="project-type-select"
+                    aria-label="Project type"
+                    value={projectType ?? 'general'}
+                    onChange={(e) => handleProjectTypeChange(e.target.value as ProjectTypeId)}
+                    className="min-h-[36px] cursor-pointer rounded-full bg-[#FBF7EE] px-2.5 text-xs font-bold text-[#111314]"
+                  >
+                    {PROJECT_TYPES.map((pt) => (
+                      <option key={pt.id} value={pt.id}>
+                        {pt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="hidden pr-1.5 text-[11px] font-medium text-[#111314]/60 sm:inline">
+                    {isTypeOverridden ? 'Selected' : 'Detected'}
+                  </span>
+                </div>
 
-              <button
-                type="button"
-                onClick={handleCopyAll}
-                className="ws-btn-sweep inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border-2 border-[#111314] px-5 py-2 text-xs font-semibold text-[#111314]"
-              >
-                {copyAllStatus === 'copied' ? (
-                  <Check className="size-4" aria-hidden="true" />
-                ) : (
-                  <Copy className="size-4" aria-hidden="true" />
-                )}
-                <span aria-live="polite">
-                  {copyAllStatus === 'copied'
-                    ? 'All copied'
-                    : copyAllStatus === 'failed'
-                      ? 'Copy failed'
-                      : 'Copy all'}
-                </span>
-              </button>
+                <ul aria-label="Summary counts" className="flex flex-wrap items-center gap-2">
+                  {(['confirmed', 'unclear', 'missing', 'not_requested'] as const).map((lbl) => {
+                    const { text, Icon } = LABEL_META[lbl]
+                    return (
+                      <li
+                        key={lbl}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#111314]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#111314]"
+                      >
+                        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                        <span className="tabular-nums">{counts[lbl]}</span>
+                        <span>{text}</span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSuggestQuestions}
+                  disabled={points.length === 0 || suggestLoading}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-[#111314]/25 bg-white px-4 py-2 text-xs font-semibold text-[#111314] hover:border-[#111314] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Sparkles className="size-4" aria-hidden="true" />
+                  <span>{suggestLoading ? 'Suggesting...' : 'Suggest questions'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyAll}
+                  className="ws-btn-sweep inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border-2 border-[#111314] px-5 py-2 text-xs font-semibold text-[#111314]"
+                >
+                  {copyAllStatus === 'copied' ? (
+                    <Check className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Copy className="size-4" aria-hidden="true" />
+                  )}
+                  <span aria-live="polite">
+                    {copyAllStatus === 'copied'
+                      ? 'All copied'
+                      : copyAllStatus === 'failed'
+                        ? 'Copy failed'
+                        : 'Copy all'}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {/* Mobile tabs (Message, Points, Brief, Checklist, Questions) + Desktop tabs */}
@@ -530,6 +721,7 @@ export function BriefWorkspace() {
                 {desktopTab === 'points' && (
                   <PointsPanel
                     points={points}
+                    checklist={CHECKLISTS_BY_TYPE[projectType ?? 'website']}
                     selectedPointId={selectedPointId}
                     onSelectPoint={setSelectedPointId}
                     onUpdatePoint={handleUpdatePoint}
@@ -556,6 +748,10 @@ export function BriefWorkspace() {
                 {desktopTab === 'questions' && (
                   <QuestionsPanel
                     questions={questions}
+                    suggestedQuestions={suggestedQuestions}
+                    suggestError={suggestError}
+                    onAddSuggestedQuestion={handleAddSuggestedQuestion}
+                    onDismissSuggestedQuestion={handleDismissSuggestedQuestion}
                     onUpdateQuestion={handleUpdateQuestion}
                     onApplyReply={handleApplyReply}
                     onMoveQuestion={handleMoveQuestion}

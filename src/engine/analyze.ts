@@ -1,4 +1,5 @@
 import { WEBSITE_CHECKLIST } from './data/checklist'
+import { CHECKLISTS_BY_TYPE, PROJECT_TYPES } from './data/project-types'
 import { SHORT_FORMS } from './data/short-forms'
 import { VAGUE_WORDS } from './data/vague-words'
 import { normalizeText, toOriginalSpan } from './normalize'
@@ -16,6 +17,7 @@ import type {
   Label,
   Point,
   Priority,
+  ProjectTypeId,
   Question,
   VagueWordEntry,
 } from './types'
@@ -45,7 +47,7 @@ function polarityToLabel(polarity: ClausePolarity): Label {
 }
 
 const PROJECT_TYPE_RE =
-  /\b(landing page|e-?commerce (?:site|store|website)|online store|web ?app|mobile app|portfolio (?:site|website)|website|web site)\b/i
+  /\b(landing page|e-?commerce (?:site|store|website)|online store|web ?app|mobile app|ios app|android app|portfolio (?:site|website)|website|web site|logo|logomark|wordmark|brand identity|video|youtube video|promo video|explainer video|reel|reels|footage|application|app)\b/i
 const STANDALONE_SITE_RE = /\bsite\b/i
 const EXCLUDED_SITE_CONTEXT_RE = /\b(?:current|existing|old|previous|example|reference|similar)\s+site\b/i
 
@@ -96,8 +98,9 @@ const CONTENT_CONFIRMED_RE =
 const CONTENT_MENTION_RE = /\b(?:content|copy|written text)\b/i
 
 const STYLE_CONCRETE_RE =
-  /\b(?:brand guidelines?|figma|mockups?|wireframes?|design files?|style guide|brand colou?rs?|example sites?|reference sites?)\b/i
-const STYLE_MENTION_RE = /\b(?:style|design|look)\b/i
+  /\b(?:brand guidelines?|figma|mockups?|wireframes?|design files?|style guide|brand colou?rs?|example sites?|reference sites?|reference videos?|wordmark|logomark|emblem|monogram|mascot)\b/i
+const STYLE_MENTION_RE =
+  /\b(?:style|look|aesthetic|visuals?|pacing|color grad(?:e|ing)|transitions?)\b|\b(?:ui|ux|graphic)\s+design\b/i
 
 const MONTHS =
   '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
@@ -112,10 +115,10 @@ const DEADLINE_CONCRETE_PATTERNS: readonly RegExp[] = [
 ]
 
 const CLIENT_ASSETS_CONFIRMED_RE =
-  /\b(?:(?:i|we)(?:'ll|'d| will| can| would| have| am going to| are going to)?\s+(?:provide|send|supply|share|give you|have)\s+(?:the\s+|our\s+|my\s+)?(?:[a-z]+\s+and\s+)?(?:logo|photos|images|pictures|brand assets?|icons?|videos?)|(?:have|got)\s+(?:our|my)\s+(?:logo|photos|images))\b/i
+  /\b(?:(?:i|we)(?:'ll|'d| will| can| would| have| am going to| are going to)?\s+(?:provide|send|supply|share|give you|have)\s+(?:the\s+|our\s+|my\s+)?(?:[a-z]+\s+and\s+)?(?:logo|photos|images|pictures|brand assets?|icons?|videos?|sketches?|tagline)|(?:have|got)\s+(?:our|my)\s+(?:logo|photos|images|tagline))\b/i
 const CLIENT_ASSETS_INHERITED_OWNER_RE =
   /\b(?:i|we)(?:'ll|'d| will| can| would| have| am going to| are going to)?\s+(?:provide|send|supply|share|give you|have)\b/i
-const CLIENT_ASSETS_MENTION_RE = /\b(?:logo|photos|images|pictures|brand assets?)\b/i
+const CLIENT_ASSETS_MENTION_RE = /\b(?:logo|photos|images|pictures|brand assets?|tagline|sketches?)\b/i
 
 const BUDGET_CONCRETE_PATTERNS: readonly RegExp[] = [
   /([$₹€£]\s?\d+(?:,\d+)*(?:\.\d+)?(?:\s?(?:k|lakh|lakhs))?)/i,
@@ -129,26 +132,101 @@ const DEFINITION_OF_DONE_CONCRETE_RE =
 const DEFINITION_OF_DONE_MENTION_RE =
   /\b(?:sign[- ]off|approval|revisions?|rounds? of (?:changes|feedback|revisions)|handover)\b/i
 
-function detectProjectType(clauses: readonly Clause[]): string | null {
-  for (const clause of clauses) {
-    if (clause.polarity === 'refusal') continue
-    const m = PROJECT_TYPE_RE.exec(clause.normalized)
-    if (m) {
-      const hit = m[1].toLowerCase()
-      if (hit === 'web app' || hit === 'webapp') return 'web app'
-      if (hit === 'mobile app') return 'mobile app'
-      return 'website'
+const AUDIENCE_RE =
+  /\b(?:target audience|our audience|aimed at|designed for|for (?:our )?(?:customers|clients|users|students|patients|parents|kids|businesses|gamers|developers)|roles?\b)\b/i
+
+// Logo-specific
+const LOGO_USAGE_RE =
+  /\b(?:print|packaging|merch|t-?shirts?|business cards?|social media|signage|app icon)\b/i
+const COLORS_RE =
+  /\b(?:colou?rs?|palette|monochrome|black and white|pastel|gold|navy|blue|red|green)\b/i
+const FILE_FORMATS_RE =
+  /\b(?:svg|png|pdf|eps|ai|vector|source files?|transparent|dark and light|file formats?)\b/i
+
+// App-specific
+const PLATFORMS_RE =
+  /\b(?:ios|android|mobile|web|desktop|cross[- ]platform|iphone|ipad|react native|flutter)\b/i
+const CORE_FLOWS_RE =
+  /\b(?:screens?|user flows?|onboarding|booking|chat|feed|profile|dashboard|notifications?|checkout|search)\b/i
+const INTEGRATIONS_RE =
+  /\b(?:api|apis|backend|database|stripe|payments?|push notifications?|analytics|crm|webhooks?|third[- ]party)\b/i
+
+// Video-specific
+const FOOTAGE_RE =
+  /\b(?:footage|raw clips?|raw video|clips?|recordings?|b-?roll|(?:we|i)\s+(?:shot|recorded|filmed)|google drive|dropbox)\b/i
+const DURATION_RE =
+  /\b(?:\d+\s*(?:sec(?:onds?)?|mins?|minutes?|hrs?|hours?)|under \d+ (?:minutes?|seconds?)|short[- ]form|long[- ]form|runtime|length)\b/i
+const ASPECT_RATIO_RE =
+  /\b(?:16:9|9:16|1:1|4:5|vertical|horizontal|portrait|landscape|square|youtube|tiktok|reels?|shorts?)\b/i
+const AUDIO_CAPTIONS_RE =
+  /\b(?:music|background track|voiceover|voice[- ]over|sfx|sound effects?|subtitles?|captions?|audio)\b/i
+
+// General-specific
+const DELIVERABLES_RE = /\b(?:deliverables?|scope|outputs?|files?)\b/i
+const GENERAL_PURPOSE_RE = /\b(?:project|help|something)\b/i
+
+export function detectProjectType(
+  clauses: readonly Clause[],
+  normalizedFull: string
+): ProjectTypeId | null {
+  if (!/[a-z0-9]/i.test(normalizedFull)) {
+    return null
+  }
+
+  const scores = new Map<ProjectTypeId, number>()
+  for (const pt of PROJECT_TYPES) {
+    if (pt.id === 'general') continue
+    let total = 0
+    const matchedPhrases = new Set<string>()
+
+    for (const clause of clauses) {
+      if (clause.polarity === 'refusal') continue
+      for (const cue of pt.cues) {
+        if (matchedPhrases.has(cue.phrase)) continue
+        const re = new RegExp(`\\b${escapeRegExp(cue.phrase)}\\b`, 'i')
+        const m = re.exec(clause.normalized)
+        if (!m) continue
+
+        if (cue.excludeIfPrecededBy && cue.excludeIfPrecededBy.length > 0) {
+          const before = clause.normalized.slice(0, m.index)
+          const exclRe = new RegExp(
+            `\\b(?:${cue.excludeIfPrecededBy.map(escapeRegExp).join('|')})\\b`,
+            'i'
+          )
+          if (exclRe.test(before)) continue
+        }
+
+        matchedPhrases.add(cue.phrase)
+        total += cue.weight
+      }
     }
-    if (STANDALONE_SITE_RE.test(clause.normalized) && !EXCLUDED_SITE_CONTEXT_RE.test(clause.normalized)) {
-      return 'website'
+
+    scores.set(pt.id, total)
+  }
+
+  let maxScore = 0
+  let winners: ProjectTypeId[] = []
+  for (const [id, score] of scores.entries()) {
+    if (score > maxScore) {
+      maxScore = score
+      winners = [id]
+    } else if (score === maxScore && score > 0) {
+      winners.push(id)
     }
   }
-  return null
+
+  // Ties or weak matches (< 2 points) use general
+  if (maxScore < 2 || winners.length !== 1) {
+    return 'general'
+  }
+
+  return winners[0]
 }
 
 export function collectVagueMatches(
   norm: ReturnType<typeof normalizeText>,
-  vagueWords: readonly VagueWordEntry[]
+  vagueWords: readonly VagueWordEntry[],
+  activeChecklistIds?: ReadonlySet<ChecklistId>
 ): VagueMatch[] {
   if (vagueWords.length === 0 || norm.normalized.length === 0) return []
 
@@ -172,13 +250,20 @@ export function collectVagueMatches(
     const entry = byTerm.get(term)
     if (!entry) continue
 
+    const targetId: ChecklistId =
+      activeChecklistIds && !activeChecklistIds.has(entry.checklistId)
+        ? activeChecklistIds.has('deliverables')
+          ? 'deliverables'
+          : 'purpose'
+        : entry.checklistId
+
     const termStart = match.index + prefix.length
     const termEnd = termStart + term.length
     const span = toOriginalSpan(norm, termStart, termEnd)
     if (!span) continue
 
     matches.push({
-      entry,
+      entry: { ...entry, checklistId: targetId },
       evidence: {
         quote: norm.original.slice(span.start, span.end),
         start: span.start,
@@ -207,7 +292,7 @@ function consolidateObservations(
   checklist: readonly ChecklistItemDef[],
   observations: readonly Observation[],
   vagueMatches: readonly VagueMatch[],
-  projectType: string | null
+  projectType: ProjectTypeId | null
 ): Point[] {
   const obsById = new Map<ChecklistId, Observation[]>()
   for (const obs of observations) {
@@ -286,7 +371,12 @@ function consolidateObservations(
         new Set(obsList.filter((o) => o.label === 'confirmed').map((o) => o.summary))
       )
       if (item.id === 'purpose' && projectType) {
-        text = projectType.charAt(0).toUpperCase() + projectType.slice(1)
+        text =
+          projectType === 'website'
+            ? 'Website'
+            : projectType === 'general'
+              ? confirmedSummaries.join(', ')
+              : projectType.charAt(0).toUpperCase() + projectType.slice(1)
       } else {
         text = confirmedSummaries.join(', ')
       }
@@ -311,7 +401,8 @@ function consolidateObservations(
 function buildQuestions(
   checklist: readonly ChecklistItemDef[],
   points: readonly Point[],
-  vagueMatches: readonly VagueMatch[]
+  vagueMatches: readonly VagueMatch[],
+  projectType: ProjectTypeId | null
 ): Question[] {
   const byId = new Map<ChecklistId, Point>()
   for (const pt of points) {
@@ -333,7 +424,7 @@ function buildQuestions(
   const questions: Question[] = []
   const handled = new Set<ChecklistId>()
 
-  // Merge content + form fields into one high-priority question when a form is requested/unclear
+  // Website-only merge: content + form fields when a form is requested/unclear
   const formPt = byId.get('feature_form')
   const contentPt = byId.get('content')
   const formFieldsPt = byId.get('form_fields')
@@ -355,12 +446,10 @@ function buildQuestions(
       priority: 'high',
       origin: 'rule',
     })
-  } else if (!formActive) {
-    // Do not ask about form fields when no form is requested
+  } else if (!formActive && defById.has('form_fields')) {
     handled.add('form_fields')
   }
 
-  // Remaining checklist items sorted by fixed priorityRank
   const orderedDefs = [...checklist].sort((a, b) => a.priorityRank - b.priorityRank)
 
   for (const def of orderedDefs) {
@@ -390,11 +479,17 @@ function buildQuestions(
     let priority: Priority = def.priority
 
     if (def.id === 'deadline' && vagueTerms.length > 0) {
-      text = `You mentioned "${vagueTerms[0]}" — what is your exact target launch date, and is it fixed?`
+      text = `You mentioned "${vagueTerms[0]}" — what is your exact target delivery date, and is it fixed?`
       priority = 'high'
     } else if (def.id === 'style' && vagueTerms.length > 0) {
-      text = `What does "${vagueTerms[0]}" look like to you? Please share two or three example sites.`
-      priority = 'medium'
+      if (projectType === 'video') {
+        text = `What does "${vagueTerms[0]}" mean for this video? Please share 1–2 reference videos showing the pacing and look you want.`
+      } else if (projectType === 'logo') {
+        text = `What does "${vagueTerms[0]}" look like to you? Please share 2–3 logos whose style matches what you want.`
+      } else {
+        text = `What does "${vagueTerms[0]}" look like to you? Please share two or three example sites.`
+      }
+      priority = def.priority
     } else if (def.group === 'feature' && pt.label === 'unclear') {
       text = `Is "${def.label}" required for launch, optional, or out of scope?`
       priority = 'medium'
@@ -458,14 +553,18 @@ function buildBrief(checklist: readonly ChecklistItemDef[], points: readonly Poi
 }
 
 export function analyse(message: string, options: AnalyzeOptions = {}): Analysis {
-  const checklist = options.checklist ?? WEBSITE_CHECKLIST
-  const vagueWords = options.vagueWords ?? VAGUE_WORDS
   const shortForms = options.shortForms ?? SHORT_FORMS
+  const vagueWords = options.vagueWords ?? VAGUE_WORDS
 
   const norm = normalizeText(message, shortForms)
   const clauses = splitClauses(norm)
-  const projectType = detectProjectType(clauses)
-  const vagueMatches = collectVagueMatches(norm, vagueWords)
+
+  const detectedType = options.projectType ?? detectProjectType(clauses, norm.normalized)
+  const checklist =
+    options.checklist ??
+    (detectedType ? CHECKLISTS_BY_TYPE[detectedType] : WEBSITE_CHECKLIST)
+  const activeIds = new Set<ChecklistId>(checklist.map((item) => item.id))
+  const vagueMatches = collectVagueMatches(norm, vagueWords, activeIds)
 
   const observations: Observation[] = []
   const sentenceHasAssetProvider = new Set<number>()
@@ -485,55 +584,63 @@ export function analyse(message: string, options: AnalyzeOptions = {}): Analysis
     const cNorm = clause.normalized
 
     // Purpose
-    const typeHit = PROJECT_TYPE_RE.exec(cNorm)
-    if (
-      typeHit ||
-      (STANDALONE_SITE_RE.test(cNorm) && !EXCLUDED_SITE_CONTEXT_RE.test(cNorm))
-    ) {
-      observations.push({
-        checklistId: 'purpose',
-        label,
-        summary: typeHit ? typeHit[1] : 'website',
-        evidence: ev,
-      })
-    }
+    if (activeIds.has('purpose')) {
+      const typeHit = PROJECT_TYPE_RE.exec(cNorm)
+      const hasStandaloneSite =
+        STANDALONE_SITE_RE.test(cNorm) && !EXCLUDED_SITE_CONTEXT_RE.test(cNorm)
+      const isAssetSupplyingLogo =
+        typeHit?.[1].toLowerCase() === 'logo' && CLIENT_ASSETS_INHERITED_OWNER_RE.test(cNorm)
+      const hasGeneralPurpose =
+        detectedType === 'general' && GENERAL_PURPOSE_RE.test(cNorm)
 
-    // Pages
-    const countHit = PAGE_COUNT_RE.exec(cNorm)
-    const namedPages: string[] = []
-    NAMED_PAGE_RE.lastIndex = 0
-    let namedMatch: RegExpExecArray | null
-    while ((namedMatch = NAMED_PAGE_RE.exec(cNorm)) !== null) {
-      const pageLabel = `${namedMatch[1].replace('homepage', 'home')} page`
-      if (!namedPages.includes(pageLabel)) namedPages.push(pageLabel)
-    }
-
-    if (countHit || namedPages.length > 0) {
-      const summaryParts: string[] = []
-      if (countHit) {
-        const rawCount = countHit[1]
-        const singular = rawCount === '1' || rawCount.toLowerCase() === 'one'
-        summaryParts.push(`${rawCount} ${singular ? 'page' : 'pages'}`)
+      if ((typeHit && !isAssetSupplyingLogo) || hasStandaloneSite || hasGeneralPurpose) {
+        observations.push({
+          checklistId: 'purpose',
+          label,
+          summary: clause.text,
+          evidence: ev,
+        })
       }
-      if (namedPages.length > 0) summaryParts.push(namedPages.join(', '))
-      observations.push({
-        checklistId: 'pages',
-        label,
-        summary: summaryParts.join(' — '),
-        evidence: ev,
-      })
-    } else if (VAGUE_PAGES_RE.test(cNorm)) {
-      observations.push({
-        checklistId: 'pages',
-        label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
-        summary: 'Pages mentioned without count or list',
-        evidence: ev,
-      })
+    }
+
+    // Pages (website)
+    if (activeIds.has('pages')) {
+      const countHit = PAGE_COUNT_RE.exec(cNorm)
+      const namedPages: string[] = []
+      NAMED_PAGE_RE.lastIndex = 0
+      let namedMatch: RegExpExecArray | null
+      while ((namedMatch = NAMED_PAGE_RE.exec(cNorm)) !== null) {
+        const pageLabel = `${namedMatch[1].replace('homepage', 'home')} page`
+        if (!namedPages.includes(pageLabel)) namedPages.push(pageLabel)
+      }
+
+      if (countHit || namedPages.length > 0) {
+        const summaryParts: string[] = []
+        if (countHit) {
+          const rawCount = countHit[1]
+          const singular = rawCount === '1' || rawCount.toLowerCase() === 'one'
+          summaryParts.push(`${rawCount} ${singular ? 'page' : 'pages'}`)
+        }
+        if (namedPages.length > 0) summaryParts.push(namedPages.join(', '))
+        observations.push({
+          checklistId: 'pages',
+          label,
+          summary: summaryParts.join(' — '),
+          evidence: ev,
+        })
+      } else if (VAGUE_PAGES_RE.test(cNorm)) {
+        observations.push({
+          checklistId: 'pages',
+          label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
+          summary: 'Pages mentioned without count or list',
+          evidence: ev,
+        })
+      }
     }
 
     // Features
     for (const feat of FEATURE_PATTERNS) {
-      if (feat.re.test(cNorm)) {
+      if (activeIds.has(feat.id) && feat.re.test(cNorm)) {
         observations.push({
           checklistId: feat.id,
           label,
@@ -544,7 +651,7 @@ export function analyse(message: string, options: AnalyzeOptions = {}): Analysis
     }
 
     // Form fields
-    if (FORM_FIELDS_RE.test(cNorm)) {
+    if (activeIds.has('form_fields') && FORM_FIELDS_RE.test(cNorm)) {
       observations.push({
         checklistId: 'form_fields',
         label,
@@ -554,119 +661,239 @@ export function analyse(message: string, options: AnalyzeOptions = {}): Analysis
     }
 
     // Content
-    if (CONTENT_CONFIRMED_RE.test(cNorm)) {
-      observations.push({
-        checklistId: 'content',
-        label,
-        summary: clause.text,
-        evidence: ev,
-      })
-    } else if (CONTENT_MENTION_RE.test(cNorm)) {
-      observations.push({
-        checklistId: 'content',
-        label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
-        summary: 'Content mentioned without clear ownership',
-        evidence: ev,
-      })
+    if (activeIds.has('content')) {
+      if (CONTENT_CONFIRMED_RE.test(cNorm)) {
+        observations.push({
+          checklistId: 'content',
+          label,
+          summary: clause.text,
+          evidence: ev,
+        })
+      } else if (CONTENT_MENTION_RE.test(cNorm)) {
+        observations.push({
+          checklistId: 'content',
+          label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
+          summary: 'Content mentioned without clear ownership',
+          evidence: ev,
+        })
+      }
     }
 
     // Style
-    const styleSpecHit = STYLE_CONCRETE_RE.exec(cNorm)
-    if (styleSpecHit) {
-      observations.push({
-        checklistId: 'style',
-        label,
-        summary: styleSpecHit[0],
-        evidence: ev,
-      })
-    } else if (STYLE_MENTION_RE.test(cNorm)) {
-      observations.push({
-        checklistId: 'style',
-        label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
-        summary: 'Style mentioned without concrete references',
-        evidence: ev,
-      })
+    if (activeIds.has('style')) {
+      const styleSpecHit = STYLE_CONCRETE_RE.exec(cNorm)
+      if (styleSpecHit) {
+        observations.push({
+          checklistId: 'style',
+          label,
+          summary: styleSpecHit[0],
+          evidence: ev,
+        })
+      } else if (STYLE_MENTION_RE.test(cNorm)) {
+        observations.push({
+          checklistId: 'style',
+          label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
+          summary: 'Style mentioned without concrete references',
+          evidence: ev,
+        })
+      }
     }
 
     // Deadline
-    const concreteDate = DEADLINE_CONCRETE_PATTERNS.map((re) => re.exec(cNorm)).find(Boolean)
-    if (concreteDate) {
-      observations.push({
-        checklistId: 'deadline',
-        label:
-          clause.polarity === 'refusal'
-            ? 'not_requested'
-            : clause.polarity === 'doubt'
-              ? 'unclear'
-              : 'confirmed',
-        summary: concreteDate[0],
-        evidence: ev,
-      })
+    if (activeIds.has('deadline')) {
+      const concreteDate = DEADLINE_CONCRETE_PATTERNS.map((re) => re.exec(cNorm)).find(Boolean)
+      if (concreteDate) {
+        observations.push({
+          checklistId: 'deadline',
+          label:
+            clause.polarity === 'refusal'
+              ? 'not_requested'
+              : clause.polarity === 'doubt'
+                ? 'unclear'
+                : 'confirmed',
+          summary: concreteDate[0],
+          evidence: ev,
+        })
+      }
     }
 
     // Client-provided assets
-    if (
-      CLIENT_ASSETS_CONFIRMED_RE.test(cNorm) ||
-      (clause.inherited &&
-        clause.polarity === 'request' &&
-        sentenceHasAssetProvider.has(clause.sentenceIndex) &&
-        CLIENT_ASSETS_MENTION_RE.test(cNorm))
-    ) {
-      observations.push({
-        checklistId: 'client_assets',
-        label: 'confirmed',
-        summary: clause.text,
-        evidence: ev,
-      })
-    } else if (CLIENT_ASSETS_MENTION_RE.test(cNorm)) {
-      observations.push({
-        checklistId: 'client_assets',
-        label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
-        summary: 'Assets mentioned without saying who supplies them',
-        evidence: ev,
-      })
+    if (activeIds.has('client_assets')) {
+      const skipOwnLogoProjectCue =
+        detectedType === 'logo' && !CLIENT_ASSETS_INHERITED_OWNER_RE.test(cNorm)
+      if (
+        CLIENT_ASSETS_CONFIRMED_RE.test(cNorm) ||
+        (clause.inherited &&
+          clause.polarity === 'request' &&
+          sentenceHasAssetProvider.has(clause.sentenceIndex) &&
+          CLIENT_ASSETS_MENTION_RE.test(cNorm))
+      ) {
+        observations.push({
+          checklistId: 'client_assets',
+          label: 'confirmed',
+          summary: clause.text,
+          evidence: ev,
+        })
+      } else if (!skipOwnLogoProjectCue && CLIENT_ASSETS_MENTION_RE.test(cNorm)) {
+        observations.push({
+          checklistId: 'client_assets',
+          label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
+          summary: 'Assets mentioned without saying who supplies them',
+          evidence: ev,
+        })
+      }
     }
 
     // Budget
-    const concreteBudget = BUDGET_CONCRETE_PATTERNS.map((re) => re.exec(cNorm)).find(Boolean)
-    if (concreteBudget) {
+    if (activeIds.has('budget')) {
+      const concreteBudget = BUDGET_CONCRETE_PATTERNS.map((re) => re.exec(cNorm)).find(Boolean)
+      if (concreteBudget) {
+        observations.push({
+          checklistId: 'budget',
+          label:
+            clause.polarity === 'refusal'
+              ? 'not_requested'
+              : clause.polarity === 'doubt'
+                ? 'unclear'
+                : 'confirmed',
+          summary: concreteBudget[0],
+          evidence: ev,
+        })
+      } else if (BUDGET_MENTION_RE.test(cNorm)) {
+        observations.push({
+          checklistId: 'budget',
+          label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
+          summary: 'Budget mentioned without an amount',
+          evidence: ev,
+        })
+      }
+    }
+
+    // Definition of done
+    if (activeIds.has('definition_of_done')) {
+      const doneConcrete = DEFINITION_OF_DONE_CONCRETE_RE.exec(cNorm)
+      if (doneConcrete) {
+        observations.push({
+          checklistId: 'definition_of_done',
+          label:
+            clause.polarity === 'refusal'
+              ? 'not_requested'
+              : clause.polarity === 'doubt'
+                ? 'unclear'
+                : 'confirmed',
+          summary: clause.text,
+          evidence: ev,
+        })
+      } else if (DEFINITION_OF_DONE_MENTION_RE.test(cNorm)) {
+        observations.push({
+          checklistId: 'definition_of_done',
+          label,
+          summary: clause.text,
+          evidence: ev,
+        })
+      }
+    }
+
+    // Audience (logo, app, general)
+    if (activeIds.has('audience') && AUDIENCE_RE.test(cNorm)) {
       observations.push({
-        checklistId: 'budget',
-        label:
-          clause.polarity === 'refusal'
-            ? 'not_requested'
-            : clause.polarity === 'doubt'
-              ? 'unclear'
-              : 'confirmed',
-        summary: concreteBudget[0],
-        evidence: ev,
-      })
-    } else if (BUDGET_MENTION_RE.test(cNorm)) {
-      observations.push({
-        checklistId: 'budget',
-        label: clause.polarity === 'refusal' ? 'not_requested' : 'unclear',
-        summary: 'Budget mentioned without an amount',
+        checklistId: 'audience',
+        label,
+        summary: clause.text,
         evidence: ev,
       })
     }
 
-    // Definition of done
-    const doneConcrete = DEFINITION_OF_DONE_CONCRETE_RE.exec(cNorm)
-    if (doneConcrete) {
+    // Logo-specific rules
+    if (activeIds.has('logo_usage') && LOGO_USAGE_RE.test(cNorm)) {
       observations.push({
-        checklistId: 'definition_of_done',
-        label:
-          clause.polarity === 'refusal'
-            ? 'not_requested'
-            : clause.polarity === 'doubt'
-              ? 'unclear'
-              : 'confirmed',
+        checklistId: 'logo_usage',
+        label,
         summary: clause.text,
         evidence: ev,
       })
-    } else if (DEFINITION_OF_DONE_MENTION_RE.test(cNorm)) {
+    }
+    if (activeIds.has('colors') && COLORS_RE.test(cNorm)) {
       observations.push({
-        checklistId: 'definition_of_done',
+        checklistId: 'colors',
+        label,
+        summary: clause.text,
+        evidence: ev,
+      })
+    }
+    if (activeIds.has('file_formats') && FILE_FORMATS_RE.test(cNorm)) {
+      observations.push({
+        checklistId: 'file_formats',
+        label,
+        summary: clause.text,
+        evidence: ev,
+      })
+    }
+
+    // App-specific rules
+    if (activeIds.has('platforms') && PLATFORMS_RE.test(cNorm)) {
+      observations.push({
+        checklistId: 'platforms',
+        label,
+        summary: PLATFORMS_RE.exec(cNorm)![0],
+        evidence: ev,
+      })
+    }
+    if (activeIds.has('core_flows') && CORE_FLOWS_RE.test(cNorm)) {
+      observations.push({
+        checklistId: 'core_flows',
+        label,
+        summary: clause.text,
+        evidence: ev,
+      })
+    }
+    if (activeIds.has('integrations') && INTEGRATIONS_RE.test(cNorm)) {
+      observations.push({
+        checklistId: 'integrations',
+        label,
+        summary: clause.text,
+        evidence: ev,
+      })
+    }
+
+    // Video-specific rules
+    if (activeIds.has('footage') && FOOTAGE_RE.test(cNorm)) {
+      observations.push({
+        checklistId: 'footage',
+        label,
+        summary: clause.text,
+        evidence: ev,
+      })
+    }
+    if (activeIds.has('duration') && DURATION_RE.test(cNorm)) {
+      observations.push({
+        checklistId: 'duration',
+        label,
+        summary: DURATION_RE.exec(cNorm)![0],
+        evidence: ev,
+      })
+    }
+    if (activeIds.has('aspect_ratio') && ASPECT_RATIO_RE.test(cNorm)) {
+      observations.push({
+        checklistId: 'aspect_ratio',
+        label,
+        summary: ASPECT_RATIO_RE.exec(cNorm)![0],
+        evidence: ev,
+      })
+    }
+    if (activeIds.has('audio_captions') && AUDIO_CAPTIONS_RE.test(cNorm)) {
+      observations.push({
+        checklistId: 'audio_captions',
+        label,
+        summary: clause.text,
+        evidence: ev,
+      })
+    }
+
+    // General deliverables
+    if (activeIds.has('deliverables') && DELIVERABLES_RE.test(cNorm)) {
+      observations.push({
+        checklistId: 'deliverables',
         label,
         summary: clause.text,
         evidence: ev,
@@ -674,13 +901,13 @@ export function analyse(message: string, options: AnalyzeOptions = {}): Analysis
     }
   }
 
-  const rawPoints = consolidateObservations(checklist, observations, vagueMatches, projectType)
+  const rawPoints = consolidateObservations(checklist, observations, vagueMatches, detectedType)
   const points = runQuoteCheck(message, rawPoints)
-  const questions = buildQuestions(checklist, points, vagueMatches)
+  const questions = buildQuestions(checklist, points, vagueMatches, detectedType)
   const brief = buildBrief(checklist, points)
 
   return {
-    projectType,
+    projectType: detectedType,
     points,
     questions,
     brief,

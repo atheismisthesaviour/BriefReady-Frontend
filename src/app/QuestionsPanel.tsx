@@ -1,12 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Check, Copy, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Copy, Plus, Trash2, X } from 'lucide-react'
 import type { Priority, Question } from '@/src/engine'
+import type { SuggestedQuestionItem } from './suggest-payload'
 import { copyTextWithFallback, questionsToText } from './helpers'
 
 interface QuestionsPanelProps {
   questions: readonly Question[]
+  suggestedQuestions: readonly SuggestedQuestionItem[]
+  suggestError: string | null
+  onAddSuggestedQuestion: (suggestion: SuggestedQuestionItem) => void
+  onDismissSuggestedQuestion: (id: string) => void
   onUpdateQuestion: (id: string, patch: Partial<Pick<Question, 'text' | 'answer'>>) => void
   onApplyReply: (question: Question, answer: string) => void
   onMoveQuestion: (index: number, delta: -1 | 1) => void
@@ -22,6 +27,10 @@ const PRIORITY_STYLE: Record<Priority, string> = {
 
 export function QuestionsPanel({
   questions,
+  suggestedQuestions,
+  suggestError,
+  onAddSuggestedQuestion,
+  onDismissSuggestedQuestion,
   onUpdateQuestion,
   onApplyReply,
   onMoveQuestion,
@@ -52,7 +61,7 @@ export function QuestionsPanel({
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-[#111314]/70">
-          Send questions manually. Paste client replies below to update the brief.
+          Send questions manually. Optional AI sees only project type and checklist labels.
         </p>
         <button
           type="button"
@@ -74,6 +83,73 @@ export function QuestionsPanel({
           </span>
         </button>
       </div>
+
+      {suggestError && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-[#111314]/20 bg-white px-4 py-3 text-xs font-medium text-[#111314]"
+        >
+          {suggestError}
+        </div>
+      )}
+
+      {suggestedQuestions.length > 0 && (
+        <section
+          aria-label="Suggested questions"
+          className="flex flex-col gap-3 rounded-2xl border border-[#111314]/20 bg-[#FBF7EE] p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-[#111314]">
+              Suggested questions
+            </h2>
+            <span className="text-[11px] font-medium text-[#111314]/65">
+              Review and add to include in your list
+            </span>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {suggestedQuestions.map((s, idx) => (
+              <li
+                key={s.id}
+                className="flex flex-col gap-3 rounded-xl border border-[#111314]/15 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${PRIORITY_STYLE[s.priority]}`}
+                    >
+                      {s.priority}
+                    </span>
+                    <span className="rounded-full border border-[#2B5E5B]/30 bg-[#2B5E5B]/10 px-2.5 py-0.5 text-xs font-semibold text-[#2B5E5B]">
+                      Suggested
+                    </span>
+                  </div>
+                  <p className="text-sm text-[#111314]">{s.text}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onAddSuggestedQuestion(s)}
+                    aria-label={`Add suggested question ${idx + 1}`}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[#111314] px-4 text-xs font-semibold text-[#FBF7EE]"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    <span>Add</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDismissSuggestedQuestion(s.id)}
+                    aria-label={`Dismiss suggested question ${idx + 1}`}
+                    className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full border border-[#111314]/20 text-[#111314] hover:bg-[#FBF7EE]"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {questions.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-[#111314]/30 p-6 text-sm text-[#111314]/75">
@@ -101,6 +177,11 @@ export function QuestionsPanel({
                     {q.origin === 'manual' && (
                       <span className="rounded-full border border-[#111314]/20 bg-[#FBF7EE] px-2.5 py-0.5 text-xs font-semibold text-[#111314]">
                         Edited by you
+                      </span>
+                    )}
+                    {q.origin === 'suggested' && (
+                      <span className="rounded-full border border-[#2B5E5B]/30 bg-[#2B5E5B]/10 px-2.5 py-0.5 text-xs font-semibold text-[#2B5E5B]">
+                        Suggested
                       </span>
                     )}
                   </div>
